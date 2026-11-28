@@ -2,17 +2,22 @@ package com.kioschool.kioschoolapi.domain.account.facade
 
 import com.kioschool.kioschoolapi.domain.account.dto.common.AccountConnectionStatusDto
 import com.kioschool.kioschoolapi.domain.account.dto.common.BankDto
+import com.kioschool.kioschoolapi.domain.account.event.AccountChangedEvent
+import com.kioschool.kioschoolapi.domain.account.event.AccountSnapshot
 import com.kioschool.kioschoolapi.domain.account.service.AccountService
 import com.kioschool.kioschoolapi.domain.account.service.BankService
 import com.kioschool.kioschoolapi.domain.user.dto.common.UserDto
+import com.kioschool.kioschoolapi.domain.user.entity.User
 import com.kioschool.kioschoolapi.domain.user.repository.UserRepository
 import com.kioschool.kioschoolapi.domain.user.service.UserService
+import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import com.kioschool.kioschoolapi.global.kakaopay.service.KakaoPayService
 import com.kioschool.kioschoolapi.global.portone.service.PortoneService
 import com.kioschool.kioschoolapi.global.toss.service.TossService
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
 import org.springframework.stereotype.Component
 
@@ -24,7 +29,9 @@ class AccountFacade(
     private val userRepository: UserRepository,
     private val portoneService: PortoneService,
     private val tossService: TossService,
-    private val kakaoPayService: KakaoPayService
+    private val kakaoPayService: KakaoPayService,
+    private val workspaceService: WorkspaceService,
+    private val eventPublisher: ApplicationEventPublisher
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -71,6 +78,7 @@ class AccountFacade(
         val accountHolder = portoneService.getAccountHolder(bank.code, digits)
 
         val user = userService.getUser(username)
+        val before = AccountSnapshot.of(user.account)
         // 처음 등록하면 토스·카카오페이를 둘 다 켠다. 계좌를 바꾸면 계좌 행이 새로 생기므로,
         // 이전 계좌에서 켜 둔 방법만 새 계좌로 다시 만들고 꺼 둔 방법은 꺼진 채로 둔다.
         val previous = user.account
@@ -85,6 +93,7 @@ class AccountFacade(
         }
         user.account = account
         val saved = userService.saveUser(user)
+        publishAccountChanged(user, before)
         log.info(
             "[AUDIT] action=REGISTER_ACCOUNT loginId={} bankId={} accountLast4={} toss={} kakaoPay={}",
             username,
@@ -99,6 +108,7 @@ class AccountFacade(
     fun registerTossAccount(username: String, accountUrl: String): UserDto {
         val user = userService.getUser(username)
         tossService.validateAccountUrl(user, accountUrl)
+        val before = AccountSnapshot.of(user.account)
         user.account?.tossAccountUrl = tossService.removeAmountQueryFromAccountUrl(accountUrl)
 
         val bank = user.account?.bank
@@ -108,6 +118,7 @@ class AccountFacade(
         }
 
         val saved = userService.saveUser(user)
+        publishAccountChanged(user, before)
         // validateAccountUrl이 링크의 계좌번호를 등록 계좌와 맞춰 보므로 등록 계좌 끝자리를 남긴다.
         log.info(
             "[AUDIT] action=REGISTER_TOSS_ACCOUNT loginId={} accountLast4={}",
@@ -120,8 +131,10 @@ class AccountFacade(
     fun registerTossAccountAuto(username: String): UserDto {
         val user = userService.getUser(username)
         val account = user.account ?: throw CustomException(ErrorCode.ACCOUNT_NOT_REGISTERED)
+        val before = AccountSnapshot.of(account)
         account.tossAccountUrl = tossService.generateTossAccountUrl(account.bank.code, account.accountNumber)
         val saved = userService.saveUser(user)
+        publishAccountChanged(user, before)
         log.info(
             "[AUDIT] action=REGISTER_TOSS_ACCOUNT_AUTO loginId={} accountLast4={}",
             username,
@@ -133,16 +146,20 @@ class AccountFacade(
     fun deleteAccount(username: String): UserDto {
         val user = userService.getUser(username)
         val accountLast4 = user.account?.accountNumber?.takeLast(4)
+        val before = AccountSnapshot.of(user.account)
         accountService.deleteAccount(user)
         val saved = userService.saveUser(user)
+        publishAccountChanged(user, before)
         log.info("[AUDIT] action=DELETE_ACCOUNT loginId={} accountLast4={}", username, accountLast4)
         return UserDto.of(saved)
     }
 
     fun deleteTossAccount(username: String): UserDto {
         val user = userService.getUser(username)
+        val before = AccountSnapshot.of(user.account)
         user.account?.tossAccountUrl = null
         val saved = userService.saveUser(user)
+        publishAccountChanged(user, before)
         log.info("[AUDIT] action=DELETE_TOSS_ACCOUNT loginId={}", username)
         return UserDto.of(saved)
     }
@@ -150,9 +167,11 @@ class AccountFacade(
     fun registerKakaoPayAccount(username: String): UserDto {
         val user = userService.getUser(username)
         val account = user.account ?: throw CustomException(ErrorCode.ACCOUNT_NOT_REGISTERED)
+        val before = AccountSnapshot.of(account)
         account.kakaoPayAccountUrl =
             kakaoPayService.generateKakaoPayAccountUrl(account.bank.code, account.accountNumber)
         val saved = userService.saveUser(user)
+        publishAccountChanged(user, before)
         log.info(
             "[AUDIT] action=REGISTER_KAKAOPAY_ACCOUNT loginId={} accountLast4={}",
             username,
@@ -163,8 +182,10 @@ class AccountFacade(
 
     fun deleteKakaoPayAccount(username: String): UserDto {
         val user = userService.getUser(username)
+        val before = AccountSnapshot.of(user.account)
         user.account?.kakaoPayAccountUrl = null
         val saved = userService.saveUser(user)
+        publishAccountChanged(user, before)
         log.info("[AUDIT] action=DELETE_KAKAOPAY_ACCOUNT loginId={}", username)
         return UserDto.of(saved)
     }
@@ -187,5 +208,13 @@ class AccountFacade(
             tossRateOfTotal = tossRateOfTotal,
             tossRateOfAccount = tossRateOfAccount
         )
+    }
+
+    // 손님 결제 화면에 뜨는 계좌·송금 수단이 바뀌면 그 사용자가 주인인 주점마다 change_log에 남긴다.
+    // 값이 그대로면(이미 꺼진 토스를 다시 끄는 등) 주점 조회도 하지 않는다.
+    private fun publishAccountChanged(user: User, before: AccountSnapshot?) {
+        val after = AccountSnapshot.of(user.account)
+        if (before == after) return
+        eventPublisher.publishEvent(AccountChangedEvent(workspaceService.getOwnedWorkspaceIds(user), before, after))
     }
 }

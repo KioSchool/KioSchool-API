@@ -1255,4 +1255,14 @@ class WorkspaceServiceTest : DescribeSpec({
             verify { workspaceTableRepository.save(table) }
         }
     }
+
+    describe("getOwnedWorkspaceIds") {
+        // 주인이 멤버 목록에서 빠진 주점도 있어 멤버 목록이 아니라 owner로 찾는다
+        it("owner로 주인인 주점 id를 찾는다") {
+            val owner = SampleEntity.user
+            every { repository.findAllByOwnerId(owner.id) } returns listOf(SampleEntity.workspace)
+
+            sut.getOwnedWorkspaceIds(owner) shouldBe listOf(SampleEntity.workspace.id)
+        }
+    }
 })

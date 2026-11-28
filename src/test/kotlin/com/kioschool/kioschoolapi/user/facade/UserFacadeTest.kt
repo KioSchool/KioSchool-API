@@ -1,5 +1,10 @@
 package com.kioschool.kioschoolapi.user.facade
 
+import com.kioschool.kioschoolapi.domain.account.entity.Account
+import com.kioschool.kioschoolapi.domain.account.entity.Bank
+import com.kioschool.kioschoolapi.domain.account.event.AccountChangedEvent
+import com.kioschool.kioschoolapi.domain.account.event.AccountSnapshot
+import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.domain.email.service.EmailService
 import com.kioschool.kioschoolapi.domain.user.entity.AcquisitionSurvey
 import com.kioschool.kioschoolapi.domain.user.entity.User
@@ -42,6 +47,7 @@ class UserFacadeTest : DescribeSpec({
 
     val eventPublisher = mockk<ApplicationEventPublisher>(relaxed = true)
     val mailSignatureService = mockk<MailSignatureService>(relaxed = true)
+    val workspaceService = mockk<WorkspaceService>()
 
     val sut = UserFacade(
         userService,
@@ -53,6 +59,7 @@ class UserFacadeTest : DescribeSpec({
         authCookieManager,
         eventPublisher,
         mailSignatureService,
+        workspaceService,
     )
 
     fun MockHttpServletResponse.setCookies() = getHeaders("Set-Cookie")
@@ -64,6 +71,7 @@ class UserFacadeTest : DescribeSpec({
         mockkObject(templateService)
         mockkObject(discordService)
         mockkObject(jwtProvider)
+        every { workspaceService.getOwnedWorkspaceIds(any()) } returns emptyList()
     }
 
     afterTest {
@@ -691,6 +699,32 @@ class UserFacadeTest : DescribeSpec({
             verify { discordService.sendUserWithdraw(user.id, 0) }
             response.setCookies().forEach { it.contains("Max-Age=0") shouldBe true }
             response.setCookies().size shouldBe 2
+        }
+
+        it("계좌가 있던 주인이 탈퇴하면 주인인 주점들에 계좌가 없어진 것을 알린다") {
+            val user = withdrawingUser().apply {
+                account = Account(Bank(name = "KB국민은행", code = "004"), "12345678901234", "김운영", tossAccountUrl = "toss")
+            }
+
+            every { userService.getUser("kimop") } returns user
+            every { userService.checkPassword(user, "pw") } just Runs
+            every { userSessionService.deleteAllOf(user) } just Runs
+            every { emailService.deleteAllEmailCodes("kim@korea.ac.kr") } just Runs
+            every { userService.withdraw(user, any()) } answers { user.apply { account = null } }
+            every { discordService.sendUserWithdraw(user.id, 0) } just Runs
+            every { workspaceService.getOwnedWorkspaceIds(user) } returns listOf(7L)
+
+            sut.withdraw("kimop", "pw", MockHttpServletResponse())
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(
+                    AccountChangedEvent(
+                        listOf(7L),
+                        AccountSnapshot("KB국민은행", "1234", tossOn = true, kakaoPayOn = false),
+                        null
+                    )
+                )
+            }
         }
 
         it("does nothing when the password is wrong") {

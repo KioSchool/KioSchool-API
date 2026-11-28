@@ -2,12 +2,17 @@ package com.kioschool.kioschoolapi.account.facade
 
 import com.kioschool.kioschoolapi.domain.account.entity.Account
 import com.kioschool.kioschoolapi.domain.account.entity.Bank
+import com.kioschool.kioschoolapi.domain.account.event.AccountChangedEvent
+import com.kioschool.kioschoolapi.domain.account.event.AccountSnapshot
 import com.kioschool.kioschoolapi.domain.account.facade.AccountFacade
 import com.kioschool.kioschoolapi.domain.account.service.AccountService
 import com.kioschool.kioschoolapi.domain.account.service.BankService
+import com.kioschool.kioschoolapi.domain.user.entity.User
 import com.kioschool.kioschoolapi.domain.user.repository.UserRepository
 import com.kioschool.kioschoolapi.domain.user.service.UserService
+import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.factory.SampleEntity
+import com.kioschool.kioschoolapi.global.common.enums.UserRole
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import com.kioschool.kioschoolapi.global.kakaopay.service.KakaoPayService
@@ -18,6 +23,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.*
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.assertThrows
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.PageImpl
 
 class AccountFacadeTest : DescribeSpec({
@@ -28,6 +34,8 @@ class AccountFacadeTest : DescribeSpec({
     val portoneService = mockk<PortoneService>()
     val tossService = mockk<TossService>()
     val kakaoPayService = KakaoPayService()
+    val workspaceService = mockk<WorkspaceService>()
+    val eventPublisher = mockk<ApplicationEventPublisher>(relaxed = true)
 
     val sut = AccountFacade(
         bankService,
@@ -36,7 +44,9 @@ class AccountFacadeTest : DescribeSpec({
         userRepository,
         portoneService,
         tossService,
-        kakaoPayService
+        kakaoPayService,
+        workspaceService,
+        eventPublisher
     )
 
     beforeTest {
@@ -46,6 +56,7 @@ class AccountFacadeTest : DescribeSpec({
         mockkObject(userRepository)
         mockkObject(portoneService)
         mockkObject(tossService)
+        every { workspaceService.getOwnedWorkspaceIds(any()) } returns emptyList()
         // 링크 문자열은 진짜 TossService로 만든다. 특정 값을 보는 테스트는 따로 덮어쓴다.
         every { tossService.generateTossAccountUrl(any(), any()) } answers {
             TossService().generateTossAccountUrl(firstArg(), secondArg())
@@ -514,6 +525,105 @@ class AccountFacadeTest : DescribeSpec({
 
             result.account?.kakaoPayAccountUrl shouldBe null
             verify { userService.saveUser(user) }
+        }
+    }
+
+    describe("계좌 변경 이력") {
+        val kookmin = Bank(name = "KB국민은행", code = "004")
+        val shinhan = Bank(name = "신한은행", code = "088")
+
+        fun ownerWith(account: Account?) = User(
+            loginId = "kimop",
+            loginPassword = "hash",
+            name = "김운영",
+            email = "kim@korea.ac.kr",
+            role = UserRole.ADMIN,
+            members = mutableListOf()
+        ).apply { this.account = account }
+
+        it("계좌를 바꾸면 주인인 주점들에 이전·새 계좌를 가려서 알린다") {
+            val user = ownerWith(
+                Account(
+                    bank = kookmin,
+                    accountNumber = "12345678901234",
+                    accountHolder = "김운영",
+                    tossAccountUrl = "toss",
+                    kakaoPayAccountUrl = "kakao"
+                )
+            )
+            val newAccount = Account(bank = shinhan, accountNumber = "11012345678", accountHolder = "김운영")
+            every { bankService.getBank(2L) } returns shinhan
+            every { portoneService.getAccountHolder("088", "11012345678") } returns "김운영"
+            every { userService.getUser("kimop") } returns user
+            every { accountService.createAccount(shinhan, "11012345678", "김운영") } returns newAccount
+            every { userService.saveUser(any()) } answers { firstArg() }
+            every { workspaceService.getOwnedWorkspaceIds(user) } returns listOf(7L, 9L)
+
+            sut.registerAccount("kimop", 2L, "11012345678")
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(
+                    AccountChangedEvent(
+                        listOf(7L, 9L),
+                        AccountSnapshot("KB국민은행", "1234", tossOn = true, kakaoPayOn = true),
+                        AccountSnapshot("신한은행", "5678", tossOn = true, kakaoPayOn = true)
+                    )
+                )
+            }
+        }
+
+        it("토스를 끄면 같은 계좌에서 토스만 꺼진 것을 알린다") {
+            val user = ownerWith(
+                Account(bank = kookmin, accountNumber = "12345678901234", accountHolder = "김운영", tossAccountUrl = "toss")
+            )
+            every { userService.getUser("kimop") } returns user
+            every { userService.saveUser(any()) } answers { firstArg() }
+            every { workspaceService.getOwnedWorkspaceIds(user) } returns listOf(7L)
+
+            sut.deleteTossAccount("kimop")
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(
+                    AccountChangedEvent(
+                        listOf(7L),
+                        AccountSnapshot("KB국민은행", "1234", tossOn = true, kakaoPayOn = false),
+                        AccountSnapshot("KB국민은행", "1234", tossOn = false, kakaoPayOn = false)
+                    )
+                )
+            }
+        }
+
+        it("이미 꺼진 토스를 다시 꺼도 알리지 않는다") {
+            val user = ownerWith(Account(bank = kookmin, accountNumber = "12345678901234", accountHolder = "김운영"))
+            every { userService.getUser("kimop") } returns user
+            every { userService.saveUser(any()) } answers { firstArg() }
+
+            sut.deleteTossAccount("kimop")
+
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
+            verify(exactly = 0) { workspaceService.getOwnedWorkspaceIds(any()) }
+        }
+
+        it("계좌를 지우면 새 계좌 없이 알린다") {
+            val user = ownerWith(
+                Account(bank = kookmin, accountNumber = "12345678901234", accountHolder = "김운영", kakaoPayAccountUrl = "kakao")
+            )
+            every { userService.getUser("kimop") } returns user
+            every { accountService.deleteAccount(user) } answers { user.account = null }
+            every { userService.saveUser(any()) } answers { firstArg() }
+            every { workspaceService.getOwnedWorkspaceIds(user) } returns listOf(7L)
+
+            sut.deleteAccount("kimop")
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(
+                    AccountChangedEvent(
+                        listOf(7L),
+                        AccountSnapshot("KB국민은행", "1234", tossOn = false, kakaoPayOn = true),
+                        null
+                    )
+                )
+            }
         }
     }
 })

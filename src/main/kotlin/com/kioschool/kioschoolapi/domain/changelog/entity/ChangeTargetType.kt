@@ -5,4 +5,5 @@ enum class ChangeTargetType {
     ORDER_PRODUCT,
     ORDER_SESSION,
     PRODUCT,
+    WORKSPACE,
 }
