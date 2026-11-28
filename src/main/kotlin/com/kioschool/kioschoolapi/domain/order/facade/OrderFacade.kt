@@ -243,6 +243,7 @@ class OrderFacade(
         workspaceService.checkAccessible(username, workspaceId)
 
         orderService.resetOrderNumber(workspaceId)
+        log.info("[AUDIT] action=RESET_ORDER_NUMBER workspaceId={}", workspaceId)
     }
 
     fun getOrderPricePrefixSum(

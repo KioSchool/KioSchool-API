@@ -15,6 +15,19 @@ import com.kioschool.kioschoolapi.factory.SampleEntity
 import com.kioschool.kioschoolapi.global.discord.service.DiscordService
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
+import com.kioschool.kioschoolapi.domain.workspace.entity.Workspace
+import com.kioschool.kioschoolapi.domain.workspace.entity.WorkspaceSetting
+import com.kioschool.kioschoolapi.domain.account.entity.Account
+import com.kioschool.kioschoolapi.domain.account.entity.Bank
+import com.kioschool.kioschoolapi.domain.account.event.AccountChangedEvent
+import com.kioschool.kioschoolapi.domain.account.event.AccountSnapshot
+import com.kioschool.kioschoolapi.domain.user.entity.User
+import com.kioschool.kioschoolapi.global.common.enums.UserRole
+import com.kioschool.kioschoolapi.domain.workspace.event.OrderSettingSnapshot
+import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceOrderSettingChangedEvent
+import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceTableCountChangedEvent
+import com.kioschool.kioschoolapi.global.common.entity.BaseEntity
+import org.springframework.context.ApplicationEventPublisher
 import io.kotest.core.spec.style.DescribeSpec
 import io.mockk.*
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -35,8 +48,9 @@ class WorkspaceFacadeTest : DescribeSpec({
     val dailyOrderStatisticRepository = mockk<DailyOrderStatisticRepository>()
     val dailyInsightCardRepository = mockk<DailyInsightCardRepository>()
     val changeLogRepository = mockk<ChangeLogRepository>()
+    val eventPublisher = mockk<ApplicationEventPublisher>(relaxed = true)
 
-    val sut = WorkspaceFacade(userService, emailService, discordService, workspaceService, orderRepository, orderSessionRepository, dailyOrderStatisticRepository, dailyInsightCardRepository, changeLogRepository)
+    val sut = WorkspaceFacade(userService, emailService, discordService, workspaceService, orderRepository, orderSessionRepository, dailyOrderStatisticRepository, dailyInsightCardRepository, changeLogRepository, eventPublisher)
 
     beforeTest {
         mockkObject(userService)
@@ -1042,5 +1056,115 @@ class WorkspaceFacadeTest : DescribeSpec({
             verify { workspaceService.checkCanAccessWorkspace(user, workspace) }
             verify { workspaceService.saveWorkspace(workspace) }
         }
+
+        it("should publish the order setting before and after the change") {
+            val user = SampleEntity.user
+            val workspace = Workspace(
+                name = "test",
+                owner = user,
+                workspaceSetting = WorkspaceSetting(useOrderSessionTimeLimit = true, orderSessionTimeLimitMinutes = 90L)
+            ).withId(1L)
+            every { userService.getUser("username") } returns user
+            every { workspaceService.getWorkspace(1L) } returns workspace
+            every { workspaceService.checkCanAccessWorkspace(user, workspace) } just Runs
+            every { workspaceService.saveWorkspace(workspace) } returns workspace
+
+            sut.updateOrderSetting("username", 1L, false, 120L)
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(
+                    WorkspaceOrderSettingChangedEvent(
+                        1L,
+                        OrderSettingSnapshot(true, 90L),
+                        OrderSettingSnapshot(false, 120L)
+                    )
+                )
+            }
+        }
+    }
+
+    describe("updateTableCount change log") {
+        it("should publish the table count before and after the change") {
+            val user = SampleEntity.user
+            val workspace = Workspace(
+                name = "test",
+                owner = user,
+                workspaceSetting = WorkspaceSetting(),
+                tableCount = 10
+            ).withId(1L)
+            every { userService.getUser("username") } returns user
+            every { workspaceService.getWorkspace(1L) } returns workspace
+            every { workspaceService.checkCanAccessWorkspace(user, workspace) } just Runs
+            every { workspaceService.updateTableCount(workspace, 15) } returns workspace
+            every { workspaceService.updateWorkspaceTables(workspace) } just Runs
+
+            sut.updateTableCount("username", 1L, 15)
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(WorkspaceTableCountChangedEvent(1L, 10, 15))
+            }
+        }
+
+        it("should not publish when updating the table count fails") {
+            val user = SampleEntity.user
+            val workspace = Workspace(
+                name = "test",
+                owner = user,
+                workspaceSetting = WorkspaceSetting(),
+                tableCount = 10
+            ).withId(1L)
+            every { userService.getUser("username") } returns user
+            every { workspaceService.getWorkspace(1L) } returns workspace
+            every { workspaceService.checkCanAccessWorkspace(user, workspace) } just Runs
+            every { workspaceService.updateTableCount(workspace, 15) } throws RuntimeException("save failed")
+
+            assertThrows<RuntimeException> { sut.updateTableCount("username", 1L, 15) }
+
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
+        }
+    }
+
+    describe("changeWorkspaceOwner change log") {
+        fun owner(loginId: String, account: Account?) = User(
+            loginId = loginId,
+            loginPassword = "hash",
+            name = "운영",
+            email = "$loginId@korea.ac.kr",
+            role = UserRole.ADMIN,
+            members = mutableListOf()
+        ).apply { this.account = account }
+
+        it("손님 화면에 뜨는 계좌가 이전 주인 것에서 새 주인 것으로 바뀐 것을 알린다") {
+            val oldOwner = owner(
+                "old",
+                Account(Bank(name = "KB국민은행", code = "004"), "12345678901234", "김운영", tossAccountUrl = "toss")
+            )
+            val newOwner = owner(
+                "new",
+                Account(Bank(name = "신한은행", code = "088"), "11012345678", "이운영", kakaoPayAccountUrl = "kakao")
+            )
+            val workspace = Workspace(name = "test", owner = oldOwner, workspaceSetting = WorkspaceSetting()).withId(1L)
+            every { workspaceService.getWorkspace(1L) } returns workspace
+            every { userService.getUser("new") } returns newOwner
+            every { workspaceService.changeWorkspaceOwner(workspace, newOwner) } answers {
+                workspace.apply { owner = newOwner }
+            }
+
+            sut.changeWorkspaceOwner(1L, "new")
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(
+                    AccountChangedEvent(
+                        listOf(1L),
+                        AccountSnapshot("KB국민은행", "1234", tossOn = true, kakaoPayOn = false),
+                        AccountSnapshot("신한은행", "5678", tossOn = false, kakaoPayOn = true)
+                    )
+                )
+            }
+        }
     }
 })
+
+private fun <T : BaseEntity> T.withId(id: Long): T = apply {
+    BaseEntity::class.java.getDeclaredField("id").apply { isAccessible = true }.set(this, id)
+}

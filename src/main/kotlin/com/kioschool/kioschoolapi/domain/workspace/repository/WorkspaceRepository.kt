@@ -19,6 +19,8 @@ interface WorkspaceRepository : JpaRepository<Workspace, Long> {
     @Query("SELECT w FROM Workspace w JOIN FETCH w.owner WHERE w.id IN :ids")
     fun findAllWithOwnerByIdIn(@Param("ids") ids: Collection<Long>): List<Workspace>
 
+    fun findAllByOwnerId(ownerId: Long): List<Workspace>
+
     fun countByCreatedAtAfter(createdAt: LocalDateTime): Long
 
     fun findFirstByOwnerEmailIgnoreCaseOrderByIdDesc(email: String): Workspace?

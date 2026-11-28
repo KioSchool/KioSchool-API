@@ -94,6 +94,9 @@ class WorkspaceService(
         workspaceRepository.save(workspace)
     }
 
+    // 주인이 멤버 목록에서 빠진 주점도 있으므로 멤버 목록이 아니라 owner로 찾는다.
+    fun getOwnedWorkspaceIds(owner: User): List<Long> = workspaceRepository.findAllByOwnerId(owner.id).map { it.id }
+
     fun getWorkspace(workspaceId: Long): Workspace {
         return workspaceRepository.findById(workspaceId)
             .orElseThrow { CustomException(ErrorCode.WORKSPACE_NOT_FOUND) }

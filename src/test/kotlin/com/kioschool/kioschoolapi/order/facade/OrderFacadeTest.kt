@@ -19,7 +19,12 @@ import com.kioschool.kioschoolapi.global.common.enums.PaymentMethod
 import com.kioschool.kioschoolapi.global.common.enums.WebsocketType
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.collections.shouldContain
+import org.slf4j.LoggerFactory
 import io.mockk.*
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.assertThrows
@@ -859,6 +864,22 @@ class OrderFacadeTest : DescribeSpec({
 
             verify { workspaceService.checkAccessible("test", 1L) }
             verify { orderService.resetOrderNumber(1L) }
+        }
+
+        it("should leave an [AUDIT] log with the workspace id") {
+            val appender = ListAppender<ILoggingEvent>().apply { start() }
+            val logger = LoggerFactory.getLogger(OrderFacade::class.java) as Logger
+            logger.addAppender(appender)
+            every { workspaceService.checkAccessible("test", 1L) } just Runs
+            every { orderService.resetOrderNumber(1L) } just Runs
+
+            try {
+                sut.resetOrderNumber("test", 1L)
+            } finally {
+                logger.detachAppender(appender)
+            }
+
+            appender.list.map { it.formattedMessage } shouldContain "[AUDIT] action=RESET_ORDER_NUMBER workspaceId=1"
         }
 
         it("should throw CustomException(WORKSPACE_INACCESSIBLE) when workspace is not accessible") {
