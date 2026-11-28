@@ -196,6 +196,7 @@ class ProductFacade(
             if (it.workspace.id != workspaceId) throw CustomException(ErrorCode.WORKSPACE_INACCESSIBLE)
         }
         val productMap = products.associateBy { it.id }
+        val beforeById = products.associate { it.id to ProductSnapshot.of(it) }
 
         sorts.forEach { sortInfo ->
             val targetCategory = sortInfo.categoryId?.let { categoryMap[it] }
@@ -207,7 +208,16 @@ class ProductFacade(
                 }
             }
         }
-        return productService.saveProducts(products)
+        val saved = productService.saveProducts(products)
+        // 끌어서 다른 카테고리로 옮긴 상품만 이력에 남긴다. 순서만 바뀐 상품은 기록 대상이 아니다.
+        products.forEach { product ->
+            val before = beforeById.getValue(product.id)
+            val after = ProductSnapshot.of(product)
+            if (before != after) {
+                eventPublisher.publishEvent(ProductChangedEvent(product.workspace.id, product.id, before, after))
+            }
+        }
+        return saved
             .sortedBy { it.index ?: Int.MAX_VALUE }
             .map { ProductDto.of(it) }
     }
