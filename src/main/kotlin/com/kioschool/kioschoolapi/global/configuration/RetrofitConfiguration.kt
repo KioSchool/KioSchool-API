@@ -1,6 +1,7 @@
 package com.kioschool.kioschoolapi.global.configuration
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.kioschool.kioschoolapi.global.bolta.api.BoltaApi
 import com.kioschool.kioschoolapi.global.discord.api.DiscordApi
 import com.kioschool.kioschoolapi.global.portone.api.PortoneApi
 import com.kioschool.kioschoolapi.global.resend.api.ResendInboxApi
@@ -54,6 +55,27 @@ class RetrofitConfiguration {
             .create(PortoneApi::class.java)
     }
 
+    // 볼타는 은행 응답을 최대 45초까지 기다린다. 토큰 없이 한 번만 부르므로 공용 상한(4초)보다 길게,
+    // 프론트 타임아웃(10초)보다는 짧게 둔다.
+    @Bean("boltaApi")
+    fun boltaApi(
+        okHttpClient: OkHttpClient,
+        objectMapper: ObjectMapper
+    ): BoltaApi {
+        return Retrofit.Builder()
+            .baseUrl("https://xapi.bolta.io/")
+            .client(
+                okHttpClient.newBuilder().apply {
+                    writeTimeout(BOLTA_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    readTimeout(BOLTA_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    callTimeout(BOLTA_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                }.build()
+            )
+            .addConverterFactory(JacksonConverterFactory.create(objectMapper))
+            .build()
+            .create(BoltaApi::class.java)
+    }
+
     @Bean("turnstileApi")
     fun turnstileApi(
         okHttpClient: OkHttpClient,
@@ -92,5 +114,6 @@ class RetrofitConfiguration {
         const val CONNECT_TIMEOUT_SECONDS = 3L
         const val CALL_TIMEOUT_SECONDS = 4L
         const val RESEND_CALL_TIMEOUT_SECONDS = 15L
+        const val BOLTA_CALL_TIMEOUT_SECONDS = 8L
     }
 }
