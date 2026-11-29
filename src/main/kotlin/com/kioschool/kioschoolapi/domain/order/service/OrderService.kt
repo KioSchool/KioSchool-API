@@ -13,6 +13,8 @@ import com.kioschool.kioschoolapi.global.cache.annotation.OrderProductUpdateEven
 import com.kioschool.kioschoolapi.global.cache.annotation.OrderUpdateEvent
 import com.kioschool.kioschoolapi.global.common.enums.OrderStatus
 import com.kioschool.kioschoolapi.global.common.enums.WebsocketType
+import com.kioschool.kioschoolapi.global.error.ErrorCode
+import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import com.kioschool.kioschoolapi.global.websocket.service.CustomWebSocketService
 import org.springframework.stereotype.Service
 import java.time.LocalDateTime
@@ -26,7 +28,8 @@ class OrderService(
     private val orderProductRepository: OrderProductRepository,
     private val orderSessionRepository: OrderSessionRepository,
     private val customOrderSessionRepository: CustomOrderSessionRepository,
-    private val eventPublisher: org.springframework.context.ApplicationEventPublisher
+    private val eventPublisher: org.springframework.context.ApplicationEventPublisher,
+    private val orderProductComponentRepository: OrderProductComponentRepository
 ) {
     @OrderUpdateEvent
     fun saveOrder(order: Order): Order {
@@ -77,8 +80,15 @@ class OrderService(
         return orderRepository.findWithDetailsById(orderId)
     }
 
-    fun getOrderProduct(orderProductId: Long): OrderProduct {
-        return orderProductRepository.findWithOrderById(orderProductId) ?: throw NoSuchElementException()
+    // 트랜잭션 안에서 불러야 커밋까지 잠금이 유지된다. 같은 트랜잭션에서 이 주문 항목을 먼저 읽지 말 것(잠근 뒤 값이 다시 읽히지 않는다).
+    fun lockOrderProduct(orderProductId: Long): OrderProduct {
+        return orderProductRepository.findForUpdateById(orderProductId) ?: throw NoSuchElementException()
+    }
+
+    // 구성품 엔티티를 읽지 않고 부모 주문 항목 id만 찾는다. 부모를 잠근 뒤에 구성품을 읽기 위해서다.
+    fun getOrderProductIdOfComponent(orderProductComponentId: Long): Long {
+        return orderProductComponentRepository.findOrderProductIdById(orderProductComponentId)
+            ?: throw CustomException(ErrorCode.NOT_FOUND_ORDER_PRODUCT_COMPONENT)
     }
 
     fun getOrderNumber(workspaceId: Long): Long {
