@@ -1,6 +1,9 @@
 package com.kioschool.kioschoolapi.domain.user.facade
 
+import com.kioschool.kioschoolapi.domain.account.event.AccountChangedEvent
+import com.kioschool.kioschoolapi.domain.account.event.AccountSnapshot
 import com.kioschool.kioschoolapi.domain.email.service.EmailService
+import com.kioschool.kioschoolapi.domain.mailbox.signature.service.MailSignatureService
 import com.kioschool.kioschoolapi.domain.user.dto.common.SuperAdminUserDto
 import com.kioschool.kioschoolapi.domain.user.dto.common.UserDto
 import com.kioschool.kioschoolapi.domain.user.entity.User
@@ -8,6 +11,7 @@ import com.kioschool.kioschoolapi.domain.user.service.SessionRefreshResult
 import com.kioschool.kioschoolapi.domain.user.service.UserService
 import com.kioschool.kioschoolapi.domain.user.service.UserSessionService
 import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceUpdatedEvent
+import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.global.common.enums.AcquisitionChannel
 import com.kioschool.kioschoolapi.global.common.enums.UserAccountFilter
 import com.kioschool.kioschoolapi.global.common.enums.UserRole
@@ -38,6 +42,8 @@ class UserFacade(
     private val jwtProvider: JwtProvider,
     private val authCookieManager: AuthCookieManager,
     private val eventPublisher: ApplicationEventPublisher,
+    private val mailSignatureService: MailSignatureService,
+    private val workspaceService: WorkspaceService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -153,9 +159,17 @@ class UserFacade(
         userService.checkPassword(user, password)
 
         val workspaceIds = user.getWorkspaces().map { it.id }
+        val accountBefore = AccountSnapshot.of(user.account)
         userSessionService.deleteAllOf(user)
         user.email?.let { emailService.deleteAllEmailCodes(it) }
+        mailSignatureService.deleteMine(user)
         userService.withdraw(user)
+        // 탈퇴하면 계좌가 지워져 그 사람이 주인인 주점의 손님 화면에서 계좌가 빠진다.
+        val accountAfter = AccountSnapshot.of(user.account)
+        if (accountBefore != accountAfter) {
+            val ownedWorkspaceIds = workspaceService.getOwnedWorkspaceIds(user)
+            eventPublisher.publishEvent(AccountChangedEvent(ownedWorkspaceIds, accountBefore, accountAfter))
+        }
 
         evictWorkspaceCachesAfterCommit(workspaceIds)
         authCookieManager.clearTokens(response)

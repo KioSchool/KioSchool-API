@@ -1,5 +1,7 @@
 package com.kioschool.kioschoolapi.changelog.listener
 
+import com.kioschool.kioschoolapi.domain.account.event.AccountChangedEvent
+import com.kioschool.kioschoolapi.domain.account.event.AccountSnapshot
 import com.kioschool.kioschoolapi.domain.changelog.entity.ChangeTargetType
 import com.kioschool.kioschoolapi.domain.changelog.listener.ChangeLogListener
 import com.kioschool.kioschoolapi.domain.changelog.service.ChangeLogService
@@ -9,6 +11,9 @@ import com.kioschool.kioschoolapi.domain.order.event.OrderStatusChangedEvent
 import com.kioschool.kioschoolapi.domain.product.event.ProductChangedEvent
 import com.kioschool.kioschoolapi.domain.product.event.ProductDeletedEvent
 import com.kioschool.kioschoolapi.domain.product.event.ProductSnapshot
+import com.kioschool.kioschoolapi.domain.workspace.event.OrderSettingSnapshot
+import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceOrderSettingChangedEvent
+import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceTableCountChangedEvent
 import com.kioschool.kioschoolapi.global.common.enums.OrderStatus
 import com.kioschool.kioschoolapi.global.common.enums.ProductStatus
 import io.kotest.assertions.json.shouldEqualJson
@@ -91,9 +96,9 @@ class ChangeLogListenerTest : DescribeSpec({
     }
 
     describe("ProductChangedEvent") {
-        it("should record name, price and status separately and leave the category out") {
-            val before = ProductSnapshot("감자전", 5000, ProductStatus.SELLING, 3L)
-            val after = ProductSnapshot("감자전(마감)", 3000, ProductStatus.SOLD_OUT, 4L)
+        it("should record every tracked field separately") {
+            val before = ProductSnapshot("감자전", 5000, ProductStatus.SELLING, 3L, "바삭한 감자전", "https://img/a.png")
+            val after = ProductSnapshot("감자전(마감)", 3000, ProductStatus.SOLD_OUT, 4L, "마감 할인", "https://img/b.png")
 
             sut.handle(ProductChangedEvent(1L, 40L, before, after))
 
@@ -106,7 +111,37 @@ class ChangeLogListenerTest : DescribeSpec({
             verify(exactly = 1) {
                 changeLogService.record(1L, ChangeTargetType.PRODUCT, 40L, "status", "SELLING", "SOLD_OUT")
             }
-            verify(exactly = 3) { changeLogService.record(any(), any(), any(), any(), any(), any()) }
+            verify(exactly = 1) {
+                changeLogService.record(1L, ChangeTargetType.PRODUCT, 40L, "category_id", "3", "4")
+            }
+            verify(exactly = 1) {
+                changeLogService.record(1L, ChangeTargetType.PRODUCT, 40L, "description", "바삭한 감자전", "마감 할인")
+            }
+            verify(exactly = 1) {
+                changeLogService.record(
+                    1L,
+                    ChangeTargetType.PRODUCT,
+                    40L,
+                    "image_url",
+                    "https://img/a.png",
+                    "https://img/b.png"
+                )
+            }
+            verify(exactly = 6) { changeLogService.record(any(), any(), any(), any(), any(), any()) }
+        }
+
+        it("should record null when the product had no category or image") {
+            val before = ProductSnapshot("감자전", 5000, ProductStatus.SELLING, null, "", null)
+            val after = ProductSnapshot("감자전", 5000, ProductStatus.SELLING, 4L, "", "https://img/b.png")
+
+            sut.handle(ProductChangedEvent(1L, 40L, before, after))
+
+            verify(exactly = 1) {
+                changeLogService.record(1L, ChangeTargetType.PRODUCT, 40L, "category_id", null, "4")
+            }
+            verify(exactly = 1) {
+                changeLogService.record(1L, ChangeTargetType.PRODUCT, 40L, "image_url", null, "https://img/b.png")
+            }
         }
     }
 
@@ -117,12 +152,98 @@ class ChangeLogListenerTest : DescribeSpec({
                 changeLogService.record(1L, ChangeTargetType.PRODUCT, 40L, "deleted", capture(oldValue), isNull())
             } just Runs
 
-            sut.handle(ProductDeletedEvent(1L, 40L, ProductSnapshot("감자전", 5000, ProductStatus.HIDDEN, null)))
+            sut.handle(
+                ProductDeletedEvent(
+                    1L,
+                    40L,
+                    ProductSnapshot("감자전", 5000, ProductStatus.HIDDEN, null, "바삭한 감자전", "https://img/a.png")
+                )
+            )
 
             verify(exactly = 1) {
                 changeLogService.record(1L, ChangeTargetType.PRODUCT, 40L, "deleted", any(), isNull())
             }
-            oldValue.captured shouldEqualJson """{"name":"감자전","price":5000,"status":"HIDDEN","categoryId":null}"""
+            oldValue.captured shouldEqualJson """
+                {"name":"감자전","price":5000,"status":"HIDDEN","categoryId":null,
+                 "description":"바삭한 감자전","imageUrl":"https://img/a.png"}
+            """
+        }
+    }
+
+    describe("WorkspaceOrderSettingChangedEvent") {
+        it("should record the time limit switch and the minutes separately") {
+            sut.handle(
+                WorkspaceOrderSettingChangedEvent(
+                    1L,
+                    OrderSettingSnapshot(true, 90L),
+                    OrderSettingSnapshot(false, 120L)
+                )
+            )
+
+            verify(exactly = 1) {
+                changeLogService.record(1L, ChangeTargetType.WORKSPACE, 1L, "use_session_time_limit", "true", "false")
+            }
+            verify(exactly = 1) {
+                changeLogService.record(1L, ChangeTargetType.WORKSPACE, 1L, "session_time_limit_minutes", "90", "120")
+            }
+            verify(exactly = 2) { changeLogService.record(any(), any(), any(), any(), any(), any()) }
+        }
+    }
+
+    describe("WorkspaceTableCountChangedEvent") {
+        it("should record the table count change") {
+            sut.handle(WorkspaceTableCountChangedEvent(1L, 10, 15))
+
+            verify(exactly = 1) {
+                changeLogService.record(1L, ChangeTargetType.WORKSPACE, 1L, "table_count", "10", "15")
+            }
+        }
+    }
+
+    describe("AccountChangedEvent") {
+        it("주인인 주점마다 은행·끝 4자리와 송금 수단 켜짐을 남긴다") {
+            sut.handle(
+                AccountChangedEvent(
+                    listOf(1L, 2L),
+                    AccountSnapshot("KB국민은행", "1234", tossOn = true, kakaoPayOn = true),
+                    AccountSnapshot("신한은행", "5678", tossOn = true, kakaoPayOn = false)
+                )
+            )
+
+            listOf(1L, 2L).forEach { workspaceId ->
+                verify(exactly = 1) {
+                    changeLogService.record(
+                        workspaceId, ChangeTargetType.WORKSPACE, workspaceId, "account",
+                        "KB국민은행 ****1234", "신한은행 ****5678"
+                    )
+                }
+                verify(exactly = 1) {
+                    changeLogService.record(workspaceId, ChangeTargetType.WORKSPACE, workspaceId, "toss_enabled", "true", "true")
+                }
+                verify(exactly = 1) {
+                    changeLogService.record(workspaceId, ChangeTargetType.WORKSPACE, workspaceId, "kakaopay_enabled", "true", "false")
+                }
+            }
+        }
+
+        it("계좌가 없던 쪽은 계좌 칸을 비우고 송금 수단은 꺼짐으로 남긴다") {
+            sut.handle(
+                AccountChangedEvent(
+                    listOf(1L),
+                    AccountSnapshot("KB국민은행", "1234", tossOn = true, kakaoPayOn = false),
+                    null
+                )
+            )
+
+            verify(exactly = 1) {
+                changeLogService.record(1L, ChangeTargetType.WORKSPACE, 1L, "account", "KB국민은행 ****1234", null)
+            }
+            verify(exactly = 1) {
+                changeLogService.record(1L, ChangeTargetType.WORKSPACE, 1L, "toss_enabled", "true", "false")
+            }
+            verify(exactly = 1) {
+                changeLogService.record(1L, ChangeTargetType.WORKSPACE, 1L, "kakaopay_enabled", "false", "false")
+            }
         }
     }
 })

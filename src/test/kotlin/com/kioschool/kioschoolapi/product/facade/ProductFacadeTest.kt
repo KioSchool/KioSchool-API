@@ -2,6 +2,7 @@ package com.kioschool.kioschoolapi.product.facade
 
 import com.kioschool.kioschoolapi.domain.product.dto.common.ProductCategoryDto
 import com.kioschool.kioschoolapi.domain.product.dto.common.ProductDto
+import com.kioschool.kioschoolapi.domain.product.dto.request.CategoryProductSortInfo
 import com.kioschool.kioschoolapi.domain.product.entity.Product
 import com.kioschool.kioschoolapi.domain.product.entity.ProductCategory
 import com.kioschool.kioschoolapi.domain.product.event.ProductChangedEvent
@@ -789,8 +790,8 @@ class ProductFacadeTest : DescribeSpec({
                     ProductChangedEvent(
                         7L,
                         40L,
-                        ProductSnapshot("감자전", 5000, ProductStatus.SELLING, null),
-                        ProductSnapshot("감자전", 5000, ProductStatus.SOLD_OUT, null)
+                        ProductSnapshot("감자전", 5000, ProductStatus.SELLING, null, "description", null),
+                        ProductSnapshot("감자전", 5000, ProductStatus.SOLD_OUT, null, "description", null)
                     )
                 )
             }
@@ -810,11 +811,81 @@ class ProductFacadeTest : DescribeSpec({
                     ProductChangedEvent(
                         7L,
                         40L,
-                        ProductSnapshot("감자전", 5000, ProductStatus.SELLING, null),
-                        ProductSnapshot("감자전(마감)", 3000, ProductStatus.SELLING, null)
+                        ProductSnapshot("감자전", 5000, ProductStatus.SELLING, null, "description", null),
+                        ProductSnapshot("감자전(마감)", 3000, ProductStatus.SELLING, null, "description", null)
                     )
                 )
             }
+        }
+
+        it("updateProduct should carry the new category, description and image in the after snapshot") {
+            val product = productOfWorkspace7().apply { imageUrl = "https://img/old.png" }
+            val category = ProductCategory(
+                name = "안주",
+                workspace = product.workspace
+            ).withId(5L)
+            val file = mockk<MultipartFile>()
+            every { productService.getProduct(40L) } returns product
+            every { workspaceService.checkAccessible("username", 7L) } just Runs
+            every { productService.getImageUrl(7L, 40L, file) } returns "https://img/new.png"
+            every { s3Service.deleteFile("https://img/old.png") } just Runs
+            every { productService.getProductCategory(5L) } returns category
+            every { productService.saveProduct(product) } returns product
+
+            sut.updateProduct("username", 7L, 40L, null, "마감 할인", null, 5L, file)
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(
+                    ProductChangedEvent(
+                        7L,
+                        40L,
+                        ProductSnapshot("감자전", 5000, ProductStatus.SELLING, null, "description", "https://img/old.png"),
+                        ProductSnapshot("감자전", 5000, ProductStatus.SELLING, 5L, "마감 할인", "https://img/new.png")
+                    )
+                )
+            }
+        }
+
+        it("sortProducts should publish a change for a product moved to another category") {
+            val moved = productOfWorkspace7()
+            val category = ProductCategory(
+                name = "안주",
+                workspace = moved.workspace
+            ).withId(5L)
+            every { workspaceService.checkAccessible("username", 7L) } just Runs
+            every { productService.getProductCategories(listOf(5L)) } returns listOf(category)
+            every { productService.getProducts(listOf(40L)) } returns listOf(moved)
+            every { productService.saveProducts(listOf(moved)) } returns listOf(moved)
+
+            sut.sortProducts("username", 7L, listOf(CategoryProductSortInfo(5L, listOf(40L))))
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(
+                    ProductChangedEvent(
+                        7L,
+                        40L,
+                        ProductSnapshot("감자전", 5000, ProductStatus.SELLING, null, "description", null),
+                        ProductSnapshot("감자전", 5000, ProductStatus.SELLING, 5L, "description", null)
+                    )
+                )
+            }
+        }
+
+        it("sortProducts should not publish when products only change their order") {
+            val product = productOfWorkspace7()
+            val category = ProductCategory(
+                name = "안주",
+                workspace = product.workspace
+            ).withId(5L)
+            product.productCategory = category
+            every { workspaceService.checkAccessible("username", 7L) } just Runs
+            every { productService.getProductCategories(listOf(5L)) } returns listOf(category)
+            every { productService.getProducts(listOf(40L)) } returns listOf(product)
+            every { productService.saveProducts(listOf(product)) } returns listOf(product)
+
+            sut.sortProducts("username", 7L, listOf(CategoryProductSortInfo(5L, listOf(40L))))
+
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
         }
 
         it("deleteProduct should publish the snapshot after the delete succeeds") {
@@ -828,7 +899,7 @@ class ProductFacadeTest : DescribeSpec({
             verifyOrder {
                 productService.deleteProduct(product)
                 eventPublisher.publishEvent(
-                    ProductDeletedEvent(7L, 40L, ProductSnapshot("감자전", 5000, ProductStatus.SELLING, null))
+                    ProductDeletedEvent(7L, 40L, ProductSnapshot("감자전", 5000, ProductStatus.SELLING, null, "description", null))
                 )
             }
         }

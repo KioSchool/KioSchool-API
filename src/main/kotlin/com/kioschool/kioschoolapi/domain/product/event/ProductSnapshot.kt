@@ -7,14 +7,18 @@ data class ProductSnapshot(
     val name: String,
     val price: Int,
     val status: ProductStatus,
-    val categoryId: Long?
+    val categoryId: Long?,
+    val description: String,
+    val imageUrl: String?
 ) {
     companion object {
         fun of(product: Product) = ProductSnapshot(
             name = product.name,
             price = product.price,
             status = product.status,
-            categoryId = product.productCategory?.id
+            categoryId = product.productCategory?.id,
+            description = product.description,
+            imageUrl = product.imageUrl
         )
     }
 }

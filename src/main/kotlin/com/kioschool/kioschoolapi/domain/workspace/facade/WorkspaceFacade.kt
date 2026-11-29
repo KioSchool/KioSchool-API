@@ -1,6 +1,8 @@
 package com.kioschool.kioschoolapi.domain.workspace.facade
 
 import com.kioschool.kioschoolapi.domain.account.dto.common.AccountDto
+import com.kioschool.kioschoolapi.domain.account.event.AccountChangedEvent
+import com.kioschool.kioschoolapi.domain.account.event.AccountSnapshot
 import com.kioschool.kioschoolapi.domain.changelog.repository.ChangeLogRepository
 import com.kioschool.kioschoolapi.domain.email.service.EmailService
 import com.kioschool.kioschoolapi.domain.insight.repository.DailyInsightCardRepository
@@ -16,6 +18,9 @@ import com.kioschool.kioschoolapi.domain.workspace.dto.common.WorkspaceDto
 import com.kioschool.kioschoolapi.domain.workspace.dto.common.WorkspaceTableDto
 import com.kioschool.kioschoolapi.domain.workspace.dto.request.UpdateWorkspaceImageRequestBody
 import com.kioschool.kioschoolapi.domain.workspace.entity.WorkspaceTable
+import com.kioschool.kioschoolapi.domain.workspace.event.OrderSettingSnapshot
+import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceOrderSettingChangedEvent
+import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceTableCountChangedEvent
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.global.cache.constant.CacheNames
 import com.kioschool.kioschoolapi.global.discord.service.DiscordService
@@ -23,6 +28,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.cache.annotation.Caching
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
@@ -39,7 +45,8 @@ class WorkspaceFacade(
     val orderSessionRepository: OrderSessionRepository,
     val dailyOrderStatisticRepository: DailyOrderStatisticRepository,
     val dailyInsightCardRepository: DailyInsightCardRepository,
-    val changeLogRepository: ChangeLogRepository
+    val changeLogRepository: ChangeLogRepository,
+    val eventPublisher: ApplicationEventPublisher
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -125,8 +132,10 @@ class WorkspaceFacade(
         val workspace = workspaceService.getWorkspace(workspaceId)
 
         workspaceService.checkCanAccessWorkspace(user, workspace)
+        val before = workspace.tableCount
         workspaceService.updateTableCount(workspace, tableCount)
         workspaceService.updateWorkspaceTables(workspace)
+        eventPublisher.publishEvent(WorkspaceTableCountChangedEvent(workspace.id, before, tableCount))
 
         return WorkspaceDto.of(
             workspace
@@ -247,10 +256,20 @@ class WorkspaceFacade(
 
         workspaceService.checkCanAccessWorkspace(user, workspace)
 
-        workspace.workspaceSetting.useOrderSessionTimeLimit = useOrderSessionTimeLimit
-        workspace.workspaceSetting.orderSessionTimeLimitMinutes = orderSessionTimeLimitMinutes
+        val setting = workspace.workspaceSetting
+        val before = OrderSettingSnapshot(setting.useOrderSessionTimeLimit, setting.orderSessionTimeLimitMinutes)
+        setting.useOrderSessionTimeLimit = useOrderSessionTimeLimit
+        setting.orderSessionTimeLimitMinutes = orderSessionTimeLimitMinutes
 
-        return WorkspaceDto.of(workspaceService.saveWorkspace(workspace))
+        val saved = workspaceService.saveWorkspace(workspace)
+        eventPublisher.publishEvent(
+            WorkspaceOrderSettingChangedEvent(
+                workspace.id,
+                before,
+                OrderSettingSnapshot(useOrderSessionTimeLimit, orderSessionTimeLimitMinutes)
+            )
+        )
+        return WorkspaceDto.of(saved)
     }
 
     fun updateWorkspaceMemo(username: String, workspaceId: Long, memo: String): WorkspaceDto {
@@ -323,8 +342,14 @@ class WorkspaceFacade(
     fun changeWorkspaceOwner(workspaceId: Long, newOwnerLoginId: String): WorkspaceAdminDetailDto {
         val workspace = workspaceService.getWorkspace(workspaceId)
         val previousOwnerLoginId = workspace.owner.loginId
+        val accountBefore = AccountSnapshot.of(workspace.owner.account)
         val newOwner = userService.getUser(newOwnerLoginId)
         val changed = workspaceService.changeWorkspaceOwner(workspace, newOwner)
+        // 손님 화면에는 주인의 계좌가 뜨므로 주인이 바뀌면 이 주점의 계좌도 바뀐다.
+        val accountAfter = AccountSnapshot.of(newOwner.account)
+        if (accountBefore != accountAfter) {
+            eventPublisher.publishEvent(AccountChangedEvent(listOf(workspaceId), accountBefore, accountAfter))
+        }
         log.info(
             "[AUDIT] action=CHANGE_WORKSPACE_OWNER workspaceId={} previousOwnerLoginId={} newOwnerLoginId={}",
             workspaceId,

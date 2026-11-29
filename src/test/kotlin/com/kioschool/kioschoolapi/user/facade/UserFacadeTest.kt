@@ -1,5 +1,10 @@
 package com.kioschool.kioschoolapi.user.facade
 
+import com.kioschool.kioschoolapi.domain.account.entity.Account
+import com.kioschool.kioschoolapi.domain.account.entity.Bank
+import com.kioschool.kioschoolapi.domain.account.event.AccountChangedEvent
+import com.kioschool.kioschoolapi.domain.account.event.AccountSnapshot
+import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.domain.email.service.EmailService
 import com.kioschool.kioschoolapi.domain.user.entity.AcquisitionSurvey
 import com.kioschool.kioschoolapi.domain.user.entity.User
@@ -18,6 +23,7 @@ import com.kioschool.kioschoolapi.global.security.AuthCookieManager
 import com.kioschool.kioschoolapi.global.security.JwtProvider
 import com.kioschool.kioschoolapi.global.template.TemplateService
 import io.kotest.core.spec.style.DescribeSpec
+import com.kioschool.kioschoolapi.domain.mailbox.signature.service.MailSignatureService
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
 import io.mockk.*
@@ -40,6 +46,8 @@ class UserFacadeTest : DescribeSpec({
     val authCookieManager = AuthCookieManager(true, Duration.ofMinutes(30), Duration.ofDays(7))
 
     val eventPublisher = mockk<ApplicationEventPublisher>(relaxed = true)
+    val mailSignatureService = mockk<MailSignatureService>(relaxed = true)
+    val workspaceService = mockk<WorkspaceService>()
 
     val sut = UserFacade(
         userService,
@@ -49,7 +57,9 @@ class UserFacadeTest : DescribeSpec({
         discordService,
         jwtProvider,
         authCookieManager,
-        eventPublisher
+        eventPublisher,
+        mailSignatureService,
+        workspaceService,
     )
 
     fun MockHttpServletResponse.setCookies() = getHeaders("Set-Cookie")
@@ -61,6 +71,7 @@ class UserFacadeTest : DescribeSpec({
         mockkObject(templateService)
         mockkObject(discordService)
         mockkObject(jwtProvider)
+        every { workspaceService.getOwnedWorkspaceIds(any()) } returns emptyList()
     }
 
     afterTest {
@@ -682,11 +693,38 @@ class UserFacadeTest : DescribeSpec({
                 userService.checkPassword(user, "pw")
                 userSessionService.deleteAllOf(user)
                 emailService.deleteAllEmailCodes("kim@korea.ac.kr")
+                mailSignatureService.deleteMine(user)
                 userService.withdraw(user, any())
             }
             verify { discordService.sendUserWithdraw(user.id, 0) }
             response.setCookies().forEach { it.contains("Max-Age=0") shouldBe true }
             response.setCookies().size shouldBe 2
+        }
+
+        it("계좌가 있던 주인이 탈퇴하면 주인인 주점들에 계좌가 없어진 것을 알린다") {
+            val user = withdrawingUser().apply {
+                account = Account(Bank(name = "KB국민은행", code = "004"), "12345678901234", "김운영", tossAccountUrl = "toss")
+            }
+
+            every { userService.getUser("kimop") } returns user
+            every { userService.checkPassword(user, "pw") } just Runs
+            every { userSessionService.deleteAllOf(user) } just Runs
+            every { emailService.deleteAllEmailCodes("kim@korea.ac.kr") } just Runs
+            every { userService.withdraw(user, any()) } answers { user.apply { account = null } }
+            every { discordService.sendUserWithdraw(user.id, 0) } just Runs
+            every { workspaceService.getOwnedWorkspaceIds(user) } returns listOf(7L)
+
+            sut.withdraw("kimop", "pw", MockHttpServletResponse())
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(
+                    AccountChangedEvent(
+                        listOf(7L),
+                        AccountSnapshot("KB국민은행", "1234", tossOn = true, kakaoPayOn = false),
+                        null
+                    )
+                )
+            }
         }
 
         it("does nothing when the password is wrong") {
