@@ -11,6 +11,7 @@ import com.kioschool.kioschoolapi.domain.user.entity.User
 import com.kioschool.kioschoolapi.domain.user.repository.UserRepository
 import com.kioschool.kioschoolapi.domain.user.service.UserService
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
+import com.kioschool.kioschoolapi.global.bolta.service.BoltaService
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import com.kioschool.kioschoolapi.global.kakaopay.service.KakaoPayService
@@ -28,6 +29,7 @@ class AccountFacade(
     private val userService: UserService,
     private val userRepository: UserRepository,
     private val portoneService: PortoneService,
+    private val boltaService: BoltaService,
     private val tossService: TossService,
     private val kakaoPayService: KakaoPayService,
     private val workspaceService: WorkspaceService,
@@ -75,7 +77,12 @@ class AccountFacade(
         // 카카오페이 송금 링크는 하이픈이 있으면 열리지 않으므로 숫자만 저장한다.
         val digits = accountNumber.filter { it.isDigit() }
         val bank = bankService.getBank(bankId)
-        val accountHolder = portoneService.getAccountHolder(bank.code, digits)
+        // PortOne V1 무료 조회는 2026-12-31에 끝난다. 볼타 키를 넣으면 볼타로 바뀐다.
+        val accountHolder = if (boltaService.isEnabled()) {
+            boltaService.getAccountHolder(bank.code, digits)
+        } else {
+            portoneService.getAccountHolder(bank.code, digits)
+        }
 
         val user = userService.getUser(username)
         val before = AccountSnapshot.of(user.account)

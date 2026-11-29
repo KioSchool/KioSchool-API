@@ -91,6 +91,9 @@ springdoc:
 portone:
   api-key: "${PORTONE_API_KEY}"
   api-secret: "${PORTONE_API_SECRET}"
+bolta:
+  # 넣으면 예금주 조회가 PortOne 대신 볼타로 간다 (PortOne V1은 2026-12-31 종료)
+  api-key: "${BOLTA_API_KEY:}"
 management:
   tracing:
     enabled: true

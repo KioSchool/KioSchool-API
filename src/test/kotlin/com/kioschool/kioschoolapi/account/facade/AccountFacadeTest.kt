@@ -12,6 +12,7 @@ import com.kioschool.kioschoolapi.domain.user.repository.UserRepository
 import com.kioschool.kioschoolapi.domain.user.service.UserService
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.factory.SampleEntity
+import com.kioschool.kioschoolapi.global.bolta.service.BoltaService
 import com.kioschool.kioschoolapi.global.common.enums.UserRole
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
@@ -32,6 +33,7 @@ class AccountFacadeTest : DescribeSpec({
     val userService = mockk<UserService>()
     val userRepository = mockk<UserRepository>()
     val portoneService = mockk<PortoneService>()
+    val boltaService = mockk<BoltaService>()
     val tossService = mockk<TossService>()
     val kakaoPayService = KakaoPayService()
     val workspaceService = mockk<WorkspaceService>()
@@ -43,6 +45,7 @@ class AccountFacadeTest : DescribeSpec({
         userService,
         userRepository,
         portoneService,
+        boltaService,
         tossService,
         kakaoPayService,
         workspaceService,
@@ -55,6 +58,9 @@ class AccountFacadeTest : DescribeSpec({
         mockkObject(userService)
         mockkObject(userRepository)
         mockkObject(portoneService)
+        mockkObject(boltaService)
+        // 볼타 키가 없는 지금 운영 상태(PortOne 조회)를 기본으로 둔다. 볼타 전환은 따로 본다.
+        every { boltaService.isEnabled() } returns false
         mockkObject(tossService)
         every { workspaceService.getOwnedWorkspaceIds(any()) } returns emptyList()
         // 링크 문자열은 진짜 TossService로 만든다. 특정 값을 보는 테스트는 따로 덮어쓴다.
@@ -196,6 +202,46 @@ class AccountFacadeTest : DescribeSpec({
             verify(exactly = 0) { userService.getUser(username) }
             verify(exactly = 0) { accountService.createAccount(any(), any(), any()) }
             verify(exactly = 0) { userService.saveUser(any()) }
+        }
+
+        it("볼타 키가 있으면 볼타 조회값을 저장하고 PortOne은 부르지 않는다") {
+            val username = "username"
+            val bankId = 1L
+            val accountNumber = "1234567890"
+
+            every { boltaService.isEnabled() } returns true
+            every { bankService.getBank(bankId) } returns SampleEntity.bank
+            every { boltaService.getAccountHolder(SampleEntity.bank.code, accountNumber) } returns "홍길동"
+            every { userService.getUser(username) } returns SampleEntity.user
+            every {
+                accountService.createAccount(SampleEntity.bank, accountNumber, "홍길동")
+            } returns SampleEntity.account
+            every { userService.saveUser(any()) } returns SampleEntity.user
+
+            sut.registerAccount(username, bankId, accountNumber)
+
+            verify { accountService.createAccount(SampleEntity.bank, accountNumber, "홍길동") }
+            verify(exactly = 0) { portoneService.getAccountHolder(any(), any()) }
+        }
+
+        it("볼타 조회에 실패하면 PortOne으로 넘어가지 않고 계좌를 저장하지 않는다") {
+            val username = "username"
+            val bankId = 1L
+            val accountNumber = "1234567890"
+
+            every { boltaService.isEnabled() } returns true
+            every { bankService.getBank(bankId) } returns SampleEntity.bank
+            every {
+                boltaService.getAccountHolder(SampleEntity.bank.code, accountNumber)
+            } throws CustomException(ErrorCode.ACCOUNT_HOLDER_NOT_FOUND)
+
+            val ex = assertThrows<CustomException> {
+                sut.registerAccount(username, bankId, accountNumber)
+            }
+            assertEquals(ErrorCode.ACCOUNT_HOLDER_NOT_FOUND, ex.errorCode)
+
+            verify(exactly = 0) { portoneService.getAccountHolder(any(), any()) }
+            verify(exactly = 0) { accountService.createAccount(any(), any(), any()) }
         }
     }
 
