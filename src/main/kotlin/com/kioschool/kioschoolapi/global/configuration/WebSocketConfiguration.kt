@@ -29,7 +29,7 @@ class WebSocketConfiguration(
 ) : WebSocketMessageBrokerConfigurer {
     override fun registerStompEndpoints(registry: StompEndpointRegistry) {
         registry.addEndpoint("/ws")
-            .setAllowedOriginPatterns(allowedOrigins)
+            .setAllowedOriginPatterns(*allowedOrigins.split(",").map { it.trim() }.toTypedArray())
             .addInterceptors(stompHandshakeInterceptor())
             .withSockJS()
     }
