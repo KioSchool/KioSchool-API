@@ -3,7 +3,6 @@ package com.kioschool.kioschoolapi.domain.order.service
 import com.kioschool.kioschoolapi.domain.dashboard.dto.ProductIdQuantityDto
 import com.kioschool.kioschoolapi.domain.order.entity.Order
 import com.kioschool.kioschoolapi.domain.order.entity.OrderProduct
-import com.kioschool.kioschoolapi.domain.order.entity.OrderProductComponent
 import com.kioschool.kioschoolapi.domain.order.entity.OrderSession
 import com.kioschool.kioschoolapi.domain.order.event.OrderWebsocketEvent
 import com.kioschool.kioschoolapi.domain.order.repository.*
@@ -81,17 +80,14 @@ class OrderService(
         return orderRepository.findWithDetailsById(orderId)
     }
 
-    fun getOrderProduct(orderProductId: Long): OrderProduct {
-        return orderProductRepository.findWithOrderById(orderProductId) ?: throw NoSuchElementException()
-    }
-
-    // 트랜잭션 안에서 불러야 커밋까지 잠금이 유지된다.
+    // 트랜잭션 안에서 불러야 커밋까지 잠금이 유지된다. 같은 트랜잭션에서 이 주문 항목을 먼저 읽지 말 것(잠근 뒤 값이 다시 읽히지 않는다).
     fun lockOrderProduct(orderProductId: Long): OrderProduct {
         return orderProductRepository.findForUpdateById(orderProductId) ?: throw NoSuchElementException()
     }
 
-    fun getOrderProductComponent(orderProductComponentId: Long): OrderProductComponent {
-        return orderProductComponentRepository.findWithOrderProductById(orderProductComponentId)
+    // 구성품 엔티티를 읽지 않고 부모 주문 항목 id만 찾는다. 부모를 잠근 뒤에 구성품을 읽기 위해서다.
+    fun getOrderProductIdOfComponent(orderProductComponentId: Long): Long {
+        return orderProductComponentRepository.findOrderProductIdById(orderProductComponentId)
             ?: throw CustomException(ErrorCode.NOT_FOUND_ORDER_PRODUCT_COMPONENT)
     }
 

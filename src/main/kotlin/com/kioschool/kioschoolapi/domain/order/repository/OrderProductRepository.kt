@@ -3,7 +3,6 @@ package com.kioschool.kioschoolapi.domain.order.repository
 import com.kioschool.kioschoolapi.domain.order.dto.common.WorkspaceMenuSales
 import com.kioschool.kioschoolapi.domain.order.entity.OrderProduct
 import jakarta.persistence.LockModeType
-import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
@@ -11,9 +10,6 @@ import org.springframework.data.repository.query.Param
 import java.time.LocalDateTime
 
 interface OrderProductRepository : JpaRepository<OrderProduct, Long> {
-    @EntityGraph(attributePaths = ["order"])
-    fun findWithOrderById(id: Long): OrderProduct?
-
     @Query("""
         SELECT new com.kioschool.kioschoolapi.domain.order.dto.common.WorkspaceMenuSales(
             o.workspace.id, op.productName, SUM(op.quantity)

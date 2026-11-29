@@ -182,37 +182,19 @@ class OrderServiceTest : DescribeSpec({
         }
     }
 
-    describe("getOrderProductComponent") {
-        it("구성품을 돌려준다") {
-            val component = SampleEntity.newSetOrderProduct(1, quantity = 1, componentQuantities = listOf(1)).components[0]
-            every { orderProductComponentRepository.findWithOrderProductById(200L) } returns component
+    describe("getOrderProductIdOfComponent") {
+        it("구성품의 부모 주문 항목 id를 돌려준다") {
+            every { orderProductComponentRepository.findOrderProductIdById(200L) } returns 1L
 
-            sut.getOrderProductComponent(200L) shouldBe component
+            sut.getOrderProductIdOfComponent(200L) shouldBe 1L
         }
 
         it("없으면 NOT_FOUND_ORDER_PRODUCT_COMPONENT") {
-            every { orderProductComponentRepository.findWithOrderProductById(9L) } returns null
+            every { orderProductComponentRepository.findOrderProductIdById(9L) } returns null
 
-            val ex = shouldThrow<CustomException> { sut.getOrderProductComponent(9L) }
+            val ex = shouldThrow<CustomException> { sut.getOrderProductIdOfComponent(9L) }
 
             ex.errorCode shouldBe ErrorCode.NOT_FOUND_ORDER_PRODUCT_COMPONENT
-        }
-    }
-
-    describe("getOrderProduct") {
-        it("should return order product") {
-            // Arrange
-            val orderProductId = 1L
-            val orderProduct = SampleEntity.orderProduct1
-
-            // Mock
-            every { orderProductRepository.findWithOrderById(orderProductId) } returns orderProduct
-
-            // Act
-            sut.getOrderProduct(orderProductId) shouldBe orderProduct
-
-            // Assert
-            verify { orderProductRepository.findWithOrderById(orderProductId) }
         }
     }
 

@@ -809,7 +809,6 @@ class OrderFacadeTest : DescribeSpec({
         it("세트에 n을 보내면 부모 주문 항목을 잠그고 모든 구성품을 quantity × n으로 맞춘다") {
             val orderProduct = SampleEntity.newSetOrderProduct(1, quantity = 2, componentQuantities = listOf(1, 2))
             every { workspaceService.checkAccessible("test", 1L) } just Runs
-            every { orderService.getOrderProduct(1L) } returns orderProduct
             every { orderService.lockOrderProduct(1L) } returns orderProduct
             every { orderService.saveOrderProductAndSendWebsocketMessage(orderProduct) } returns orderProduct
 
@@ -828,7 +827,7 @@ class OrderFacadeTest : DescribeSpec({
             it("세트에 범위 밖 값($servedCount)을 보내면 INVALID_INPUT") {
                 val orderProduct = SampleEntity.newSetOrderProduct(1, quantity = 2, componentQuantities = listOf(1, 2))
                 every { workspaceService.checkAccessible("test", 1L) } just Runs
-                every { orderService.getOrderProduct(1L) } returns orderProduct
+                every { orderService.lockOrderProduct(1L) } returns orderProduct
 
                 val ex = assertThrows<CustomException> {
                     sut.changeOrderProductServedCount("test", 1L, 1L, servedCount)
@@ -839,20 +838,20 @@ class OrderFacadeTest : DescribeSpec({
             }
         }
 
-        it("일반 상품은 지금처럼 범위 검사 없이 저장한다") {
+        it("일반 상품은 지금처럼 범위 검사 없이 저장한다(잠금은 같이 건다)") {
             val orderProduct = SampleEntity.orderProduct1.apply {
                 this.servedCount = 0
                 this.quantity = 1
             }
             val workspaceId = orderProduct.order.workspace.id
             every { workspaceService.checkAccessible("test", workspaceId) } just Runs
-            every { orderService.getOrderProduct(1L) } returns orderProduct
+            every { orderService.lockOrderProduct(1L) } returns orderProduct
             every { orderService.saveOrderProductAndSendWebsocketMessage(orderProduct) } returns orderProduct
 
             val result = sut.changeOrderProductServedCount("test", workspaceId, 1L, 5)
 
             result.servedCount shouldBe 5
-            verify(exactly = 0) { orderService.lockOrderProduct(any()) }
+            verify(exactly = 1) { orderService.lockOrderProduct(1L) }
         }
     }
 
@@ -870,7 +869,7 @@ class OrderFacadeTest : DescribeSpec({
             val orderProduct = setOrderProduct()
             val component = orderProduct.components[1]
             every { workspaceService.checkAccessible("test", 1L) } just Runs
-            every { orderService.getOrderProductComponent(201L) } returns component
+            every { orderService.getOrderProductIdOfComponent(201L) } returns 1L
             every { orderService.lockOrderProduct(1L) } returns orderProduct
             every { orderService.saveOrderProductAndSendWebsocketMessage(orderProduct) } returns orderProduct
 
@@ -889,7 +888,7 @@ class OrderFacadeTest : DescribeSpec({
             val orderProduct = SampleEntity.newSetOrderProduct(1, quantity = 1, componentQuantities = listOf(1, 1))
             val component = orderProduct.components[1]
             every { workspaceService.checkAccessible("test", 1L) } just Runs
-            every { orderService.getOrderProductComponent(201L) } returns component
+            every { orderService.getOrderProductIdOfComponent(201L) } returns 1L
             every { orderService.lockOrderProduct(1L) } answers {
                 orderProduct.components[0].servedCount = 1
                 orderProduct
@@ -901,7 +900,7 @@ class OrderFacadeTest : DescribeSpec({
             result.servedCount shouldBe 1
             result.isServed shouldBe true
             verifyOrder {
-                orderService.getOrderProductComponent(201L)
+                orderService.getOrderProductIdOfComponent(201L)
                 orderService.lockOrderProduct(1L)
                 orderService.saveOrderProductAndSendWebsocketMessage(orderProduct)
             }
@@ -911,7 +910,8 @@ class OrderFacadeTest : DescribeSpec({
             it("구성품 전체 수량 밖 값($servedCount)이면 INVALID_INPUT") {
                 val orderProduct = setOrderProduct()
                 every { workspaceService.checkAccessible("test", 1L) } just Runs
-                every { orderService.getOrderProductComponent(201L) } returns orderProduct.components[1]
+                every { orderService.getOrderProductIdOfComponent(201L) } returns 1L
+                every { orderService.lockOrderProduct(1L) } returns orderProduct
 
                 val ex = assertThrows<CustomException> {
                     sut.changeOrderProductComponentServedCount("test", 1L, 201L, servedCount)
@@ -932,7 +932,8 @@ class OrderFacadeTest : DescribeSpec({
             )
             val orderProduct = setOrderProduct(otherOrder)
             every { workspaceService.checkAccessible("test", 1L) } just Runs
-            every { orderService.getOrderProductComponent(201L) } returns orderProduct.components[1]
+            every { orderService.getOrderProductIdOfComponent(201L) } returns 1L
+            every { orderService.lockOrderProduct(1L) } returns orderProduct
 
             val ex = assertThrows<CustomException> {
                 sut.changeOrderProductComponentServedCount("test", 1L, 201L, 2)
@@ -954,7 +955,7 @@ class OrderFacadeTest : DescribeSpec({
             val workspaceId = orderProduct.order.workspace.id
 
             every { workspaceService.checkAccessible("test", workspaceId) } just Runs
-            every { orderService.getOrderProduct(orderProductId) } returns orderProduct
+            every { orderService.lockOrderProduct(orderProductId) } returns orderProduct
             every { orderService.saveOrderProductAndSendWebsocketMessage(orderProduct) } returns orderProduct
 
             val result = sut.changeOrderProductServedCount("test", workspaceId, orderProductId, servedCount)
@@ -964,7 +965,7 @@ class OrderFacadeTest : DescribeSpec({
             assert(result.isServed)
 
             verify { workspaceService.checkAccessible("test", workspaceId) }
-            verify { orderService.getOrderProduct(orderProductId) }
+            verify { orderService.lockOrderProduct(orderProductId) }
             verify { orderService.saveOrderProductAndSendWebsocketMessage(orderProduct) }
         }
 
@@ -978,7 +979,7 @@ class OrderFacadeTest : DescribeSpec({
             val workspaceId = orderProduct.order.workspace.id
 
             every { workspaceService.checkAccessible("test", workspaceId) } just Runs
-            every { orderService.getOrderProduct(orderProductId) } returns orderProduct
+            every { orderService.lockOrderProduct(orderProductId) } returns orderProduct
             every { orderService.saveOrderProductAndSendWebsocketMessage(orderProduct) } returns orderProduct
 
             val result = sut.changeOrderProductServedCount("test", workspaceId, orderProductId, servedCount)
@@ -988,7 +989,7 @@ class OrderFacadeTest : DescribeSpec({
             assert(!result.isServed)
 
             verify { workspaceService.checkAccessible("test", workspaceId) }
-            verify { orderService.getOrderProduct(orderProductId) }
+            verify { orderService.lockOrderProduct(orderProductId) }
             verify { orderService.saveOrderProductAndSendWebsocketMessage(orderProduct) }
         }
 
@@ -1009,7 +1010,7 @@ class OrderFacadeTest : DescribeSpec({
             assertEquals(ErrorCode.WORKSPACE_INACCESSIBLE, ex.errorCode)
 
             verify { workspaceService.checkAccessible("test", 1L) }
-            verify(exactly = 0) { orderService.getOrderProduct(orderProductId) }
+            verify(exactly = 0) { orderService.lockOrderProduct(orderProductId) }
             verify(exactly = 0) { orderService.saveOrderProductAndSendWebsocketMessage(any()) }
         }
 
@@ -1026,7 +1027,7 @@ class OrderFacadeTest : DescribeSpec({
             ).withId(20L)
 
             every { workspaceService.checkAccessible("test", 1L) } just Runs
-            every { orderService.getOrderProduct(20L) } returns orderProduct
+            every { orderService.lockOrderProduct(20L) } returns orderProduct
 
             val ex = assertThrows<CustomException> {
                 sut.changeOrderProductServedCount("test", 1L, 20L, 3)
@@ -1288,7 +1289,7 @@ class OrderFacadeTest : DescribeSpec({
             ).withId(20L)
 
             every { workspaceService.checkAccessible("test", 7L) } just Runs
-            every { orderService.getOrderProduct(20L) } returns orderProduct
+            every { orderService.lockOrderProduct(20L) } returns orderProduct
             every { orderService.saveOrderProductAndSendWebsocketMessage(orderProduct) } returns orderProduct
 
             sut.changeOrderProductServedCount("test", 7L, 20L, 2)

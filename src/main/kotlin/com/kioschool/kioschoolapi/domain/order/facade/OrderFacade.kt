@@ -236,14 +236,14 @@ class OrderFacade(
     ): OrderProductDto {
         workspaceService.checkAccessible(username, workspaceId)
 
-        val orderProduct = orderService.getOrderProduct(orderProductId)
+        // 잠그는 조회를 이 트랜잭션의 첫 읽기로 둔다. 잠그기 전에 읽은 값이 남아 있으면 그사이 다른 요청이 바꾼 값을 못 보고,
+        // 그 값을 같은 값으로 되돌릴 때 UPDATE가 빠져 세트와 구성품 서빙 수가 어긋난다. 일반 상품도 같이 잠근다(행 하나라 비용이 작다).
+        val orderProduct = orderService.lockOrderProduct(orderProductId)
         if (orderProduct.order.workspace.id != workspaceId) throw CustomException(ErrorCode.WORKSPACE_INACCESSIBLE)
         val before = orderProduct.servedCount
         if (orderProduct.isSet()) {
             // 세트는 "세트 n개분"으로 모든 구성품을 맞춘다. 일반 상품은 지금처럼 범위 검사를 하지 않는다.
             if (servedCount !in 0..orderProduct.quantity) throw CustomException(ErrorCode.INVALID_INPUT)
-            // 같은 세트의 구성품 서빙과 겹치지 않게 부모 행을 잠근다. 구성품은 모두 덮어쓰므로 잠그기 전에 읽은 값이어도 된다.
-            orderService.lockOrderProduct(orderProduct.id)
             orderProduct.serveAllComponents(servedCount)
         } else {
             orderProduct.servedCount = servedCount
@@ -271,14 +271,15 @@ class OrderFacade(
     ): OrderProductDto {
         workspaceService.checkAccessible(username, workspaceId)
 
-        val component = orderService.getOrderProductComponent(orderProductComponentId)
-        if (component.orderProduct.order.workspace.id != workspaceId) {
+        // 세트 서빙 수는 다른 구성품 값으로 계산한다. 같은 세트를 동시에 서빙해도 어긋나지 않게 구성품은 id로 부모만 찾고,
+        // 부모 행을 잠근 뒤에 구성품을 읽는다. 잠그기 전에 엔티티를 읽어 두면 그사이 바뀐 값을 못 보고 UPDATE가 빠질 수 있다.
+        val orderProductId = orderService.getOrderProductIdOfComponent(orderProductComponentId)
+        val orderProduct = orderService.lockOrderProduct(orderProductId)
+        if (orderProduct.order.workspace.id != workspaceId) {
             throw CustomException(ErrorCode.WORKSPACE_INACCESSIBLE)
         }
+        val component = orderProduct.components.first { it.id == orderProductComponentId }
         if (servedCount !in 0..component.totalQuantity()) throw CustomException(ErrorCode.INVALID_INPUT)
-        // 세트 서빙 수는 다른 구성품 값으로 계산한다. 같은 세트를 동시에 서빙하면 서로의 변경을 못 보고 어긋나므로
-        // 부모 행을 잠근 뒤에 다른 구성품을 읽는다.
-        val orderProduct = orderService.lockOrderProduct(component.orderProduct.id)
 
         val componentBefore = component.servedCount
         val setBefore = orderProduct.servedCount
