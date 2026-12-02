@@ -44,6 +44,15 @@ class GlobalExceptionHandlerTest : DescribeSpec({
             body.errors shouldBe emptyList()
         }
 
+        it("예금주 조회가 막힌 것은 직접 입력으로 이어지는 정상 흐름이라 서버 오류(5xx)로 응답하지 않는다") {
+            val response = sut.handleCustomException(
+                CustomException(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE),
+                request("/admin/account"),
+            )
+            response.statusCode.value() shouldBe 422
+            response.body!!.code shouldBe "ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE"
+        }
+
         it("CustomException이 errors를 실어 오면 응답에 그대로 담는다") {
             val detail = FieldErrorDetail("positions[1].position", "(2, 0)", "이미 점유된 칸입니다.")
             val response = sut.handleCustomException(
