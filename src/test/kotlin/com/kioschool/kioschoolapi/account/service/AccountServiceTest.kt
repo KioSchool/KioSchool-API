@@ -5,6 +5,7 @@ import com.kioschool.kioschoolapi.domain.account.repository.AccountRepository
 import com.kioschool.kioschoolapi.domain.account.service.AccountService
 import com.kioschool.kioschoolapi.factory.SampleEntity
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.shouldBe
 import io.mockk.*
 
 class AccountServiceTest : DescribeSpec({
@@ -31,6 +32,25 @@ class AccountServiceTest : DescribeSpec({
             assert(result == SampleEntity.account)
 
             verify { accountRepository.save(any()) }
+        }
+
+        it("따로 알리지 않으면 조회로 확인된 예금주명으로 저장한다") {
+            val saved = slot<Account>()
+            every { accountRepository.save(capture(saved)) } answers { saved.captured }
+
+            sut.createAccount(SampleEntity.bank, "1234", "John Doe")
+
+            saved.captured.accountHolderVerified shouldBe true
+        }
+
+        it("직접 입력한 예금주명은 확인 안 됨으로 저장한다") {
+            val saved = slot<Account>()
+            every { accountRepository.save(capture(saved)) } answers { saved.captured }
+
+            sut.createAccount(SampleEntity.bank, "1234", "John Doe", accountHolderVerified = false)
+
+            saved.captured.accountHolder shouldBe "John Doe"
+            saved.captured.accountHolderVerified shouldBe false
         }
     }
 

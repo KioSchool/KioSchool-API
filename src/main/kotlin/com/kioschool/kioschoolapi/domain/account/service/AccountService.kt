@@ -10,12 +10,18 @@ import org.springframework.stereotype.Service
 class AccountService(
     private val accountRepository: AccountRepository
 ) {
-    fun createAccount(bank: Bank, accountNumber: String, accountHolder: String): Account {
+    fun createAccount(
+        bank: Bank,
+        accountNumber: String,
+        accountHolder: String,
+        accountHolderVerified: Boolean = true
+    ): Account {
         return accountRepository.save(
             Account(
                 bank = bank,
                 accountNumber = accountNumber,
-                accountHolder = accountHolder
+                accountHolder = accountHolder,
+                accountHolderVerified = accountHolderVerified
             )
         )
     }

@@ -2,6 +2,7 @@ package com.kioschool.kioschoolapi.order.service
 
 import com.kioschool.kioschoolapi.domain.order.repository.CustomOrderRepository
 import com.kioschool.kioschoolapi.domain.order.repository.CustomOrderSessionRepository
+import com.kioschool.kioschoolapi.domain.order.repository.OrderProductComponentRepository
 import com.kioschool.kioschoolapi.domain.order.repository.OrderProductRepository
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRedisRepository
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
@@ -10,7 +11,10 @@ import com.kioschool.kioschoolapi.domain.order.service.OrderService
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.factory.SampleEntity
 import com.kioschool.kioschoolapi.global.common.enums.WebsocketType
+import com.kioschool.kioschoolapi.global.error.ErrorCode
+import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import com.kioschool.kioschoolapi.global.websocket.service.CustomWebSocketService
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.*
@@ -26,6 +30,7 @@ class OrderServiceTest : DescribeSpec({
     val orderProductRepository = mockk<OrderProductRepository>()
     val orderSessionRepository = mockk<OrderSessionRepository>()
     val customOrderSessionRepository = mockk<CustomOrderSessionRepository>()
+    val orderProductComponentRepository = mockk<OrderProductComponentRepository>()
     val eventPublisher = mockk<org.springframework.context.ApplicationEventPublisher>()
 
     val sut = OrderService(
@@ -36,7 +41,8 @@ class OrderServiceTest : DescribeSpec({
         orderProductRepository,
         orderSessionRepository,
         customOrderSessionRepository,
-        eventPublisher
+        eventPublisher,
+        orderProductComponentRepository
     )
 
     beforeTest {
@@ -167,20 +173,28 @@ class OrderServiceTest : DescribeSpec({
         }
     }
 
-    describe("getOrderProduct") {
-        it("should return order product") {
-            // Arrange
-            val orderProductId = 1L
-            val orderProduct = SampleEntity.orderProduct1
+    describe("lockOrderProduct") {
+        it("주문 항목을 쓰기 잠금으로 다시 읽는다") {
+            val orderProduct = SampleEntity.newSetOrderProduct(1, quantity = 1, componentQuantities = listOf(1))
+            every { orderProductRepository.findForUpdateById(1L) } returns orderProduct
 
-            // Mock
-            every { orderProductRepository.findWithOrderById(orderProductId) } returns orderProduct
+            sut.lockOrderProduct(1L) shouldBe orderProduct
+        }
+    }
 
-            // Act
-            sut.getOrderProduct(orderProductId) shouldBe orderProduct
+    describe("getOrderProductIdOfComponent") {
+        it("구성품의 부모 주문 항목 id를 돌려준다") {
+            every { orderProductComponentRepository.findOrderProductIdById(200L) } returns 1L
 
-            // Assert
-            verify { orderProductRepository.findWithOrderById(orderProductId) }
+            sut.getOrderProductIdOfComponent(200L) shouldBe 1L
+        }
+
+        it("없으면 NOT_FOUND_ORDER_PRODUCT_COMPONENT") {
+            every { orderProductComponentRepository.findOrderProductIdById(9L) } returns null
+
+            val ex = shouldThrow<CustomException> { sut.getOrderProductIdOfComponent(9L) }
+
+            ex.errorCode shouldBe ErrorCode.NOT_FOUND_ORDER_PRODUCT_COMPONENT
         }
     }
 

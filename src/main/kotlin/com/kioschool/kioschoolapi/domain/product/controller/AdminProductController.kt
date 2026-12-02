@@ -1,7 +1,7 @@
 package com.kioschool.kioschoolapi.domain.product.controller
 
+import com.kioschool.kioschoolapi.domain.product.dto.common.AdminProductDto
 import com.kioschool.kioschoolapi.domain.product.dto.common.ProductCategoryDto
-import com.kioschool.kioschoolapi.domain.product.dto.common.ProductDto
 import com.kioschool.kioschoolapi.domain.product.dto.request.*
 import com.kioschool.kioschoolapi.domain.product.facade.ProductFacade
 import com.kioschool.kioschoolapi.global.security.annotation.AdminUsername
@@ -22,7 +22,7 @@ class AdminProductController(
     fun getProducts(
         @AdminUsername username: String,
         @RequestParam workspaceId: Long
-    ): List<ProductDto> {
+    ): List<AdminProductDto> {
         return productFacade.getProducts(username, workspaceId)
     }
 
@@ -31,7 +31,7 @@ class AdminProductController(
     fun getProduct(
         @AdminUsername username: String,
         @RequestParam productId: Long
-    ): ProductDto {
+    ): AdminProductDto {
         return productFacade.getProduct(username, productId)
     }
 
@@ -50,7 +50,7 @@ class AdminProductController(
         @AdminUsername username: String,
         @RequestPart body: CreateProductRequestBody,
         @RequestPart file: MultipartFile?
-    ): ProductDto {
+    ): AdminProductDto {
         return productFacade.createProduct(
             username,
             body.workspaceId,
@@ -69,7 +69,7 @@ class AdminProductController(
         @AdminUsername username: String,
         @RequestPart body: UpdateProductRequestBody,
         @RequestPart file: MultipartFile?
-    ): ProductDto {
+    ): AdminProductDto {
         return productFacade.updateProduct(
             username,
             body.workspaceId,
@@ -82,12 +82,35 @@ class AdminProductController(
         )
     }
 
+    @Operation(
+        summary = "세트 상품 생성",
+        description = "세트 상품을 생성합니다. 판매가는 기존 금액에서 할인 금액을 빼서 계산합니다."
+    )
+    @PostMapping("/product/set", consumes = [MediaType.ALL_VALUE])
+    fun createSetProduct(
+        @AdminUsername username: String,
+        @RequestPart body: CreateSetProductRequestBody,
+        @RequestPart file: MultipartFile?
+    ): AdminProductDto {
+        return productFacade.createSetProduct(username, body, file)
+    }
+
+    @Operation(summary = "세트 상품 수정", description = "세트 상품을 수정합니다. 구성품은 보낸 목록으로 통째로 바뀝니다.")
+    @PutMapping("/product/set", consumes = [MediaType.ALL_VALUE])
+    fun updateSetProduct(
+        @AdminUsername username: String,
+        @RequestPart body: UpdateSetProductRequestBody,
+        @RequestPart file: MultipartFile?
+    ): AdminProductDto {
+        return productFacade.updateSetProduct(username, body, file)
+    }
+
     @Operation(summary = "상품 상태 수정", description = "상품의 상태를 수정합니다.")
     @PutMapping("/product/status")
     fun updateProductStatus(
         @AdminUsername username: String,
         @RequestBody body: UpdateProductStatusRequestBody,
-    ): ProductDto {
+    ): AdminProductDto {
         return productFacade.updateProductStatus(
             username,
             body.workspaceId,
@@ -108,7 +131,7 @@ class AdminProductController(
     fun sortProducts(
         @AdminUsername username: String,
         @RequestBody body: SortProductsRequestBody
-    ): List<ProductDto> {
+    ): List<AdminProductDto> {
         return productFacade.sortProducts(
             username,
             body.workspaceId,

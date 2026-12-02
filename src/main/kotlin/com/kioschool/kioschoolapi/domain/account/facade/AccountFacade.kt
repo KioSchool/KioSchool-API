@@ -11,6 +11,7 @@ import com.kioschool.kioschoolapi.domain.user.entity.User
 import com.kioschool.kioschoolapi.domain.user.repository.UserRepository
 import com.kioschool.kioschoolapi.domain.user.service.UserService
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
+import com.kioschool.kioschoolapi.global.bolta.service.BoltaService
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import com.kioschool.kioschoolapi.global.kakaopay.service.KakaoPayService
@@ -28,6 +29,7 @@ class AccountFacade(
     private val userService: UserService,
     private val userRepository: UserRepository,
     private val portoneService: PortoneService,
+    private val boltaService: BoltaService,
     private val tossService: TossService,
     private val kakaoPayService: KakaoPayService,
     private val workspaceService: WorkspaceService,
@@ -70,12 +72,16 @@ class AccountFacade(
     fun registerAccount(
         username: String,
         bankId: Long,
-        accountNumber: String
+        accountNumber: String,
+        accountHolderInput: String? = null
     ): UserDto {
         // 카카오페이 송금 링크는 하이픈이 있으면 열리지 않으므로 숫자만 저장한다.
         val digits = accountNumber.filter { it.isDigit() }
         val bank = bankService.getBank(bankId)
-        val accountHolder = portoneService.getAccountHolder(bank.code, digits)
+        // 조회가 막히면(키를 비우면 포함) 운영진이 직접 적은 이름을 확인 안 됨으로 저장한다.
+        val lookedUpHolder = lookupAccountHolder(bank.code, digits)
+        val holderVerified = lookedUpHolder != null
+        val accountHolder = lookedUpHolder ?: manualAccountHolder(accountHolderInput)
 
         val user = userService.getUser(username)
         val before = AccountSnapshot.of(user.account)
@@ -84,7 +90,7 @@ class AccountFacade(
         val previous = user.account
         val tossOn = previous == null || previous.tossAccountUrl != null
         val kakaoPayOn = previous == null || previous.kakaoPayAccountUrl != null
-        val account = accountService.createAccount(bank, digits, accountHolder)
+        val account = accountService.createAccount(bank, digits, accountHolder, holderVerified)
         if (tossOn) {
             account.tossAccountUrl = tossService.generateTossAccountUrl(bank.code, digits)
         }
@@ -95,12 +101,13 @@ class AccountFacade(
         val saved = userService.saveUser(user)
         publishAccountChanged(user, before)
         log.info(
-            "[AUDIT] action=REGISTER_ACCOUNT loginId={} bankId={} accountLast4={} toss={} kakaoPay={}",
+            "[AUDIT] action=REGISTER_ACCOUNT loginId={} bankId={} accountLast4={} toss={} kakaoPay={} holderVerified={}",
             username,
             bankId,
             digits.takeLast(4),
             tossOn,
-            kakaoPayOn
+            kakaoPayOn,
+            holderVerified
         )
         return UserDto.of(saved)
     }
@@ -210,6 +217,27 @@ class AccountFacade(
         )
     }
 
+    // 조회가 막혀 있으면 null. 계좌번호가 틀린 경우는 그대로 던져 직접 입력으로 넘어가지 않게 한다.
+    private fun lookupAccountHolder(bankCode: String, accountNumber: String): String? {
+        return try {
+            when {
+                boltaService.isEnabled() -> boltaService.getAccountHolder(bankCode, accountNumber)
+                portoneService.isEnabled() -> portoneService.getAccountHolder(bankCode, accountNumber)
+                else -> null
+            }
+        } catch (e: CustomException) {
+            if (e.errorCode != ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE) throw e
+            null
+        }
+    }
+
+    private fun manualAccountHolder(input: String?): String {
+        val accountHolder = input?.trim()
+        if (accountHolder.isNullOrBlank()) throw CustomException(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+        if (accountHolder.length > MAX_MANUAL_ACCOUNT_HOLDER_LENGTH) throw CustomException(ErrorCode.INVALID_INPUT)
+        return accountHolder
+    }
+
     // 손님 결제 화면에 뜨는 계좌·송금 수단이 바뀌면 그 사용자가 주인인 주점마다 change_log에 남긴다.
     // 값이 그대로면(이미 꺼진 토스를 다시 끄는 등) 주점 조회도 하지 않는다.
     private fun publishAccountChanged(user: User, before: AccountSnapshot?) {
@@ -218,3 +246,5 @@ class AccountFacade(
         eventPublisher.publishEvent(AccountChangedEvent(workspaceService.getOwnedWorkspaceIds(user), before, after))
     }
 }
+
+private const val MAX_MANUAL_ACCOUNT_HOLDER_LENGTH = 30

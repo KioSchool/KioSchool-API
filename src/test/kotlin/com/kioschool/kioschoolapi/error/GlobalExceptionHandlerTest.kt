@@ -44,6 +44,15 @@ class GlobalExceptionHandlerTest : DescribeSpec({
             body.errors shouldBe emptyList()
         }
 
+        it("예금주 조회가 막힌 것은 직접 입력으로 이어지는 정상 흐름이라 서버 오류(5xx)로 응답하지 않는다") {
+            val response = sut.handleCustomException(
+                CustomException(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE),
+                request("/admin/account"),
+            )
+            response.statusCode.value() shouldBe 422
+            response.body!!.code shouldBe "ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE"
+        }
+
         it("CustomException이 errors를 실어 오면 응답에 그대로 담는다") {
             val detail = FieldErrorDetail("positions[1].position", "(2, 0)", "이미 점유된 칸입니다.")
             val response = sut.handleCustomException(
@@ -52,6 +61,16 @@ class GlobalExceptionHandlerTest : DescribeSpec({
             )
             response.statusCode.value() shouldBe 409
             response.body!!.errors shouldBe listOf(detail)
+        }
+
+        it("CustomException이 details를 실어 오면 응답에 그대로 담는다") {
+            val details = mapOf("linkedSets" to listOf(mapOf("id" to 20L, "name" to "족발 막국수 세트")))
+            val response = sut.handleCustomException(
+                CustomException(ErrorCode.PRODUCT_USED_AS_SET_CONDITION, details = details),
+                request("/admin/product"),
+            )
+            response.statusCode.value() shouldBe 409
+            response.body!!.details shouldBe details
         }
     }
 

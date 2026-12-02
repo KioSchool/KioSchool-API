@@ -15,7 +15,8 @@ cloud:
     s3:
       default-path: dev
 websocket:
-  allowed-origins: "https://dev.kio-school.com"
+  # 쉼표로 여러 개. preview.dev.kio-school.com = FE 미리보기(미리보기 라벨 PR을 master 위에 합친 빌드)
+  allowed-origins: "https://dev.kio-school.com,https://preview.dev.kio-school.com"
 discord:
   webhook-url: "${DISCORD_WEBHOOK_URL}"
 mail:
