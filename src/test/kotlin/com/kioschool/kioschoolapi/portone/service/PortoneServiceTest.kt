@@ -1,5 +1,7 @@
 package com.kioschool.kioschoolapi.portone.service
 
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import com.kioschool.kioschoolapi.global.portone.api.PortoneApi
@@ -14,10 +16,14 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.assertThrows
 import retrofit2.Call
 import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.jackson.JacksonConverterFactory
 import java.net.SocketTimeoutException
 
 class PortoneServiceTest : DescribeSpec({
@@ -104,6 +110,7 @@ class PortoneServiceTest : DescribeSpec({
             val ex = assertThrows<CustomException> { sut.getAccountHolder("004", "1234567890") }
             ex.errorCode shouldBe ErrorCode.ACCOUNT_HOLDER_NOT_FOUND
         }
+
         it("예금주 조회가 404면 계좌 없음으로 던진다") {
             stubToken()
             stubHolderError(404)
@@ -157,6 +164,61 @@ class PortoneServiceTest : DescribeSpec({
             sut.isEnabled() shouldBe true
             assertThrowsCode(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE, noKey)
             verify(exactly = 0) { portoneApi.getToken(any()) }
+        }
+    }
+
+    // 변환 오류(JsonMappingException)도 IOException이라, 응답 모양에 따른 판정은 실제 JSON을 거쳐서 본다
+    describe("PortOne 응답 JSON") {
+        fun serviceReturning(holderBody: String): PortoneService {
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                val isToken = chain.request().url.encodedPath == "/users/getToken"
+                val tokenBody = """{"code":0,"message":null,"response":{"access_token":"t","now":0,"expired_at":0}}"""
+                okhttp3.Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body((if (isToken) tokenBody else holderBody).toResponseBody("application/json".toMediaType()))
+                    .build()
+            }.build()
+            val objectMapper = jacksonObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+            val api = Retrofit.Builder()
+                .baseUrl("https://api.iamport.kr/")
+                .client(client)
+                .addConverterFactory(JacksonConverterFactory.create(objectMapper))
+                .build()
+                .create(PortoneApi::class.java)
+            return PortoneService("api-key", "api-secret", api)
+        }
+
+        it("예금주명이 오면 그대로 반환한다") {
+            serviceReturning("""{"code":0,"message":null,"response":{"bank_holder":"박지인"}}""")
+                .getAccountHolder("004", "1234567890") shouldBe "박지인"
+        }
+
+        it("bank_holder가 null이면 계좌 없음으로 던진다") {
+            assertThrowsCode(
+                ErrorCode.ACCOUNT_HOLDER_NOT_FOUND,
+                serviceReturning("""{"code":0,"message":null,"response":{"bank_holder":null}}""")
+            )
+        }
+
+        it("bank_holder가 아예 없으면 계좌 없음으로 던진다") {
+            assertThrowsCode(
+                ErrorCode.ACCOUNT_HOLDER_NOT_FOUND,
+                serviceReturning("""{"code":0,"message":null,"response":{}}""")
+            )
+        }
+
+        it("code가 0이 아니고 bank_holder가 없으면 계좌 없음으로 던진다") {
+            assertThrowsCode(
+                ErrorCode.ACCOUNT_HOLDER_NOT_FOUND,
+                serviceReturning("""{"code":-1,"message":"계좌를 찾을 수 없습니다.","response":{}}""")
+            )
+        }
+
+        it("JSON이 아닌 응답이면 조회 불가로 던진다") {
+            assertThrowsCode(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE, serviceReturning("<html>종료된 서비스</html>"))
         }
     }
 })
