@@ -12,9 +12,13 @@ import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.assertThrows
 import retrofit2.Call
 import retrofit2.Response
+import java.net.SocketTimeoutException
 
 class PortoneServiceTest : DescribeSpec({
     val portoneApi = mockk<PortoneApi>()
@@ -36,6 +40,23 @@ class PortoneServiceTest : DescribeSpec({
         val holderCall = mockk<Call<BaseResponse<GetAccountHolderResponse>>>()
         every { portoneApi.getAccountHolder(any(), any(), any()) } returns holderCall
         every { holderCall.execute() } returns Response.success<BaseResponse<GetAccountHolderResponse>>(body)
+    }
+
+    fun stubTokenError(status: Int) {
+        val tokenCall = mockk<Call<BaseResponse<GetTokenResponse>>>()
+        every { portoneApi.getToken(any()) } returns tokenCall
+        every { tokenCall.execute() } returns Response.error(status, "{}".toResponseBody("application/json".toMediaType()))
+    }
+
+    fun stubHolderError(status: Int) {
+        val holderCall = mockk<Call<BaseResponse<GetAccountHolderResponse>>>()
+        every { portoneApi.getAccountHolder(any(), any(), any()) } returns holderCall
+        every { holderCall.execute() } returns Response.error(status, "{}".toResponseBody("application/json".toMediaType()))
+    }
+
+    fun assertThrowsCode(errorCode: ErrorCode, service: PortoneService = sut) {
+        val ex = assertThrows<CustomException> { service.getAccountHolder("004", "1234567890") }
+        ex.errorCode shouldBe errorCode
     }
 
     describe("getAccountHolder") {
@@ -82,6 +103,60 @@ class PortoneServiceTest : DescribeSpec({
 
             val ex = assertThrows<CustomException> { sut.getAccountHolder("004", "1234567890") }
             ex.errorCode shouldBe ErrorCode.ACCOUNT_HOLDER_NOT_FOUND
+        }
+        it("예금주 조회가 404면 계좌 없음으로 던진다") {
+            stubToken()
+            stubHolderError(404)
+
+            assertThrowsCode(ErrorCode.ACCOUNT_HOLDER_NOT_FOUND)
+        }
+
+        it("예금주 조회가 400이면 계좌 없음으로 던진다") {
+            stubToken()
+            stubHolderError(400)
+
+            assertThrowsCode(ErrorCode.ACCOUNT_HOLDER_NOT_FOUND)
+        }
+
+        it("예금주 조회가 401이면 조회 불가로 던진다") {
+            stubToken()
+            stubHolderError(401)
+
+            assertThrowsCode(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+        }
+
+        it("예금주 조회가 500이면 조회 불가로 던진다") {
+            stubToken()
+            stubHolderError(500)
+
+            assertThrowsCode(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+        }
+
+        it("토큰을 못 받으면 예금주 조회 없이 조회 불가로 던진다") {
+            stubTokenError(401)
+
+            assertThrowsCode(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+            verify(exactly = 0) { portoneApi.getAccountHolder(any(), any(), any()) }
+        }
+
+        it("응답 없이 끊기면(IOException) 조회 불가로 던진다") {
+            stubToken()
+            val holderCall = mockk<Call<BaseResponse<GetAccountHolderResponse>>>()
+            every { portoneApi.getAccountHolder(any(), any(), any()) } returns holderCall
+            every { holderCall.execute() } throws SocketTimeoutException("timeout")
+
+            assertThrowsCode(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+        }
+
+        it("키나 시크릿이 비어 있으면 꺼진 것으로 보고 호출 없이 조회 불가로 던진다") {
+            val noKey = PortoneService("", "api-secret", portoneApi)
+            val noSecret = PortoneService("api-key", "", portoneApi)
+
+            noKey.isEnabled() shouldBe false
+            noSecret.isEnabled() shouldBe false
+            sut.isEnabled() shouldBe true
+            assertThrowsCode(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE, noKey)
+            verify(exactly = 0) { portoneApi.getToken(any()) }
         }
     }
 })

@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import retrofit2.Response
+import java.io.IOException
 import java.util.Base64
 
 /**
@@ -30,15 +31,20 @@ class BoltaService(
     fun getAccountHolder(bank: String, accountNumber: String): String {
         if (!isEnabled()) {
             log.error("Account holder lookup failed: bolta api key is not set")
-            throw CustomException(ErrorCode.ACCOUNT_HOLDER_NOT_FOUND)
+            throw CustomException(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
         }
 
         // API 키를 사용자명, 빈 비밀번호로 쓰는 Basic 인증이다
         val authorization = "Basic " + Base64.getEncoder().encodeToString("$apiKey:".toByteArray())
-        val response = boltaApi.inquireBankAccountHolder(
-            authorization,
-            BankAccountHolderInquiryRequest(bank, accountNumber)
-        ).execute()
+        val response = try {
+            boltaApi.inquireBankAccountHolder(
+                authorization,
+                BankAccountHolderInquiryRequest(bank, accountNumber)
+            ).execute()
+        } catch (e: IOException) {
+            log.warn("Account holder lookup unavailable (no response): {}", e.message)
+            throw CustomException(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+        }
         val accountHolder = response.body()?.holderName?.trim()
 
         if (response.isSuccessful && !accountHolder.isNullOrBlank()) {
@@ -46,7 +52,10 @@ class BoltaService(
         }
 
         logFailure(response)
-        throw CustomException(ErrorCode.ACCOUNT_HOLDER_NOT_FOUND)
+        val notFound = response.isSuccessful || response.code() == 400
+        throw CustomException(
+            if (notFound) ErrorCode.ACCOUNT_HOLDER_NOT_FOUND else ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE
+        )
     }
 
     private fun logFailure(response: Response<*>) {
