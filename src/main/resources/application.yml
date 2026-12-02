@@ -89,8 +89,9 @@ springdoc:
     tags-sorter: alpha
     operations-sorter: method
 portone:
-  api-key: "${PORTONE_API_KEY}"
-  api-secret: "${PORTONE_API_SECRET}"
+  # 비우면 조회하지 않고 운영진이 예금주명을 직접 입력한다
+  api-key: "${PORTONE_API_KEY:}"
+  api-secret: "${PORTONE_API_SECRET:}"
 bolta:
   # 넣으면 예금주 조회가 PortOne 대신 볼타로 간다 (PortOne V1은 2026-12-31 종료)
   api-key: "${BOLTA_API_KEY:}"

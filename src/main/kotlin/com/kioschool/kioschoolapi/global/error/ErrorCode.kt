@@ -60,6 +60,7 @@ enum class ErrorCode(
     BANK_NOT_FOUND(HttpStatus.NOT_FOUND, "은행을 찾을 수 없습니다."),
     BANK_TOSS_NAME_NOT_FOUND(HttpStatus.BAD_REQUEST, "해당 은행은 토스 명칭이 등록되어 있지 않습니다."),
     ACCOUNT_HOLDER_NOT_FOUND(HttpStatus.NOT_FOUND, "계좌 정보를 조회할 수 없습니다. 은행과 계좌번호를 다시 확인해주세요. 은행 점검 시간일 수도 있습니다."),
+    ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE(HttpStatus.UNPROCESSABLE_ENTITY, "지금은 예금주를 자동으로 확인할 수 없습니다. 페이지를 새로고침한 뒤 다시 등록해주세요."),
     DIFFERENT_ACCOUNT_NUMBER(HttpStatus.BAD_REQUEST, "토스 계좌와 사용자 계좌가 일치하지 않습니다."),
     INVALID_TOSS_ACCOUNT_URL(HttpStatus.BAD_REQUEST, "토스 송금 QR이 아닙니다. 토스 앱의 송금 QR 코드를 올려주세요."),
     ACCOUNT_NOT_REGISTERED(HttpStatus.BAD_REQUEST, "계좌를 먼저 등록해주세요."),
