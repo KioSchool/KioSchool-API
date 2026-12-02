@@ -25,6 +25,7 @@ import retrofit2.Call
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.jackson.JacksonConverterFactory
+import java.net.SocketTimeoutException
 
 class BoltaServiceTest : DescribeSpec({
     val objectMapper = jacksonObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
@@ -53,6 +54,11 @@ class BoltaServiceTest : DescribeSpec({
     fun assertNotFound() {
         val ex = assertThrows<CustomException> { sut.getAccountHolder("004", "1234567890") }
         ex.errorCode shouldBe ErrorCode.ACCOUNT_HOLDER_NOT_FOUND
+    }
+
+    fun assertUnavailable() {
+        val ex = assertThrows<CustomException> { sut.getAccountHolder("004", "1234567890") }
+        ex.errorCode shouldBe ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE
     }
 
     describe("getAccountHolder") {
@@ -88,22 +94,30 @@ class BoltaServiceTest : DescribeSpec({
             assertNotFound()
         }
 
-        it("포인트가 부족하면(402) ACCOUNT_HOLDER_NOT_FOUND를 던진다") {
+        it("포인트가 부족하면(402) 조회 불가로 던진다") {
             stubError(402, """{"code":"PAYMENT_REQUIRED","message":"포인트 잔액이 부족합니다.","traceId":"t"}""")
 
-            assertNotFound()
+            assertUnavailable()
         }
 
-        it("키가 틀려 본문 없이 401이 와도 ACCOUNT_HOLDER_NOT_FOUND를 던진다") {
+        it("키가 틀려 본문 없이 401이 와도 조회 불가로 던진다") {
             stubError(401, "")
 
-            assertNotFound()
+            assertUnavailable()
         }
 
-        it("은행 점검(503)이면 ACCOUNT_HOLDER_NOT_FOUND를 던진다") {
+        it("은행 점검(503)이면 조회 불가로 던진다") {
             stubError(503, """{"code":"BANK_UNAVAILABLE","message":"은행 점검 중입니다.","traceId":"t"}""")
 
-            assertNotFound()
+            assertUnavailable()
+        }
+
+        it("응답 없이 끊기면(IOException) 조회 불가로 던진다") {
+            val call = mockk<Call<BankAccountHolderResponse>>()
+            every { boltaApi.inquireBankAccountHolder(any(), any()) } returns call
+            every { call.execute() } throws SocketTimeoutException("timeout")
+
+            assertUnavailable()
         }
 
         it("예금주명이 blank이면 ACCOUNT_HOLDER_NOT_FOUND를 던진다") {
@@ -112,12 +126,12 @@ class BoltaServiceTest : DescribeSpec({
             assertNotFound()
         }
 
-        it("키가 비어 있으면 꺼진 것으로 보고, 부르면 호출 없이 ACCOUNT_HOLDER_NOT_FOUND를 던진다") {
+        it("키가 비어 있으면 꺼진 것으로 보고, 부르면 호출 없이 조회 불가로 던진다") {
             val disabled = BoltaService("", boltaApi, objectMapper)
 
             disabled.isEnabled() shouldBe false
             val ex = assertThrows<CustomException> { disabled.getAccountHolder("004", "1234567890") }
-            ex.errorCode shouldBe ErrorCode.ACCOUNT_HOLDER_NOT_FOUND
+            ex.errorCode shouldBe ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE
             verify(exactly = 0) { boltaApi.inquireBankAccountHolder(any(), any()) }
         }
     }

@@ -61,6 +61,7 @@ class AccountFacadeTest : DescribeSpec({
         mockkObject(boltaService)
         // 볼타 키가 없는 지금 운영 상태(PortOne 조회)를 기본으로 둔다. 볼타 전환은 따로 본다.
         every { boltaService.isEnabled() } returns false
+        every { portoneService.isEnabled() } returns true
         mockkObject(tossService)
         every { workspaceService.getOwnedWorkspaceIds(any()) } returns emptyList()
         // 링크 문자열은 진짜 TossService로 만든다. 특정 값을 보는 테스트는 따로 덮어쓴다.
@@ -200,7 +201,7 @@ class AccountFacadeTest : DescribeSpec({
             verify { bankService.getBank(bankId) }
             verify { portoneService.getAccountHolder(SampleEntity.bank.code, accountNumber) }
             verify(exactly = 0) { userService.getUser(username) }
-            verify(exactly = 0) { accountService.createAccount(any(), any(), any()) }
+            verify(exactly = 0) { accountService.createAccount(any(), any(), any(), any()) }
             verify(exactly = 0) { userService.saveUser(any()) }
         }
 
@@ -241,7 +242,108 @@ class AccountFacadeTest : DescribeSpec({
             assertEquals(ErrorCode.ACCOUNT_HOLDER_NOT_FOUND, ex.errorCode)
 
             verify(exactly = 0) { portoneService.getAccountHolder(any(), any()) }
-            verify(exactly = 0) { accountService.createAccount(any(), any(), any()) }
+            verify(exactly = 0) { accountService.createAccount(any(), any(), any(), any()) }
+        }
+    }
+
+    describe("registerAccount · 조회가 막혔을 때") {
+        val username = "username"
+        val bankId = 1L
+        val accountNumber = "1234567890"
+        val bank = SampleEntity.bank
+
+        beforeTest {
+            every { bankService.getBank(bankId) } returns bank
+            every { userService.getUser(username) } returns SampleEntity.user
+            every { userService.saveUser(any()) } returns SampleEntity.user
+            every { accountService.createAccount(any(), any(), any(), any()) } returns SampleEntity.account
+        }
+
+        fun stubPortoneFailure(errorCode: ErrorCode) {
+            every { portoneService.getAccountHolder(bank.code, accountNumber) } throws CustomException(errorCode)
+        }
+
+        fun assertRejected(errorCode: ErrorCode, input: String?) {
+            val ex = assertThrows<CustomException> { sut.registerAccount(username, bankId, accountNumber, input) }
+            ex.errorCode shouldBe errorCode
+            verify(exactly = 0) { accountService.createAccount(any(), any(), any(), any()) }
+            verify(exactly = 0) { userService.saveUser(any()) }
+        }
+
+        it("조회 불가인데 입력이 없으면 ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE을 던지고 저장하지 않는다") {
+            stubPortoneFailure(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+
+            assertRejected(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE, null)
+        }
+
+        it("조회 불가면 입력한 이름을 앞뒤 공백 없이 확인 안 됨으로 저장한다") {
+            stubPortoneFailure(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+
+            sut.registerAccount(username, bankId, accountNumber, "  김운영  ")
+
+            verify { accountService.createAccount(bank, accountNumber, "김운영", false) }
+        }
+
+        it("입력이 와도 조회가 되면 조회한 이름을 확인됨으로 저장한다") {
+            every { portoneService.getAccountHolder(bank.code, accountNumber) } returns "박지인"
+
+            sut.registerAccount(username, bankId, accountNumber, "다른이름")
+
+            verify { accountService.createAccount(bank, accountNumber, "박지인", true) }
+        }
+
+        it("계좌 없음이면 입력이 있어도 ACCOUNT_HOLDER_NOT_FOUND를 던진다") {
+            stubPortoneFailure(ErrorCode.ACCOUNT_HOLDER_NOT_FOUND)
+
+            assertRejected(ErrorCode.ACCOUNT_HOLDER_NOT_FOUND, "김운영")
+        }
+
+        it("볼타·PortOne이 모두 꺼져 있으면 조회 없이 입력한 이름으로 저장한다") {
+            every { portoneService.isEnabled() } returns false
+
+            sut.registerAccount(username, bankId, accountNumber, "김운영")
+
+            verify { accountService.createAccount(bank, accountNumber, "김운영", false) }
+            verify(exactly = 0) { portoneService.getAccountHolder(any(), any()) }
+            verify(exactly = 0) { boltaService.getAccountHolder(any(), any()) }
+        }
+
+        it("모두 꺼져 있는데 입력이 없으면 ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE을 던진다") {
+            every { portoneService.isEnabled() } returns false
+
+            assertRejected(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE, null)
+        }
+
+        it("볼타가 조회 불가면 PortOne으로 넘어가지 않고 입력한 이름으로 저장한다") {
+            every { boltaService.isEnabled() } returns true
+            every {
+                boltaService.getAccountHolder(bank.code, accountNumber)
+            } throws CustomException(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+
+            sut.registerAccount(username, bankId, accountNumber, "김운영")
+
+            verify { accountService.createAccount(bank, accountNumber, "김운영", false) }
+            verify(exactly = 0) { portoneService.getAccountHolder(any(), any()) }
+        }
+
+        it("조회 불가인데 공백만 입력하면 ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE을 던진다") {
+            stubPortoneFailure(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+
+            assertRejected(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE, "   ")
+        }
+
+        it("조회 불가인데 30자를 넘기면 INVALID_INPUT을 던진다") {
+            stubPortoneFailure(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+
+            assertRejected(ErrorCode.INVALID_INPUT, "가".repeat(31))
+        }
+
+        it("30자까지는 입력한 이름으로 저장한다") {
+            stubPortoneFailure(ErrorCode.ACCOUNT_HOLDER_LOOKUP_UNAVAILABLE)
+
+            sut.registerAccount(username, bankId, accountNumber, "가".repeat(30))
+
+            verify { accountService.createAccount(bank, accountNumber, "가".repeat(30), false) }
         }
     }
 

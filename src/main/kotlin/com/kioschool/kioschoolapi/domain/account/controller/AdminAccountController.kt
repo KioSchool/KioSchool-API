@@ -24,7 +24,7 @@ class AdminAccountController(
 
     @Operation(
         summary = "계좌 등록",
-        description = "계좌를 등록합니다. 예금주명은 은행 조회값을 사용합니다. 처음 등록하면 토스·카카오페이 송금이 함께 켜지고, 계좌를 바꾸면 켜 둔 방법만 새 계좌로 다시 연결됩니다."
+        description = "계좌를 등록합니다. 예금주명은 은행 조회값을 사용합니다. 조회가 막혀 있으면 accountHolder로 받은 예금주명을 씁니다. 처음 등록하면 토스·카카오페이 송금이 함께 켜지고, 계좌를 바꾸면 켜 둔 방법만 새 계좌로 다시 연결됩니다."
     )
     @PostMapping("/account")
     fun registerAccount(
@@ -34,7 +34,8 @@ class AdminAccountController(
         return accountFacade.registerAccount(
             username,
             body.bankId,
-            body.accountNumber
+            body.accountNumber,
+            body.accountHolder
         )
     }
 
