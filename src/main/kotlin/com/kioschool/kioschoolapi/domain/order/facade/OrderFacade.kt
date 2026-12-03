@@ -423,8 +423,13 @@ class OrderFacade(
             workspaceService.getWorkspace(workspaceId),
             tableNumber
         )
-        table.orderSession = null
-        workspaceService.saveWorkspaceTable(table)
+        // 오래된 화면에서 온 종료 요청이 그사이 시작된 다른 세션을 테이블에서 떼어내면 안 된다.
+        if (table.orderSession?.id == orderSession.id) {
+            table.orderSession = null
+            workspaceService.saveWorkspaceTable(table)
+        }
+
+        if (orderSession.endAt != null) return OrderSessionDto.of(orderSession)
 
         orderSession.endAt = LocalDateTime.now()
 
@@ -447,7 +452,6 @@ class OrderFacade(
         val start = orderSession.createdAt
         orderSession.usageTime = ChronoUnit.MINUTES.between(start, orderSession.endAt).toInt()
 
-        workspaceService.saveWorkspaceTable(table)
         return OrderSessionDto.of(orderService.saveOrderSession(orderSession))
     }
 

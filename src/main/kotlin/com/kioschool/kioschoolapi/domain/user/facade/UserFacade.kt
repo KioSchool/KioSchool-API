@@ -86,13 +86,14 @@ class UserFacade(
         loginId: String,
         loginPassword: String,
         name: String,
-        email: String
+        email: String,
+        privacyPolicyVersion: String
     ): ResponseEntity<String> {
         userService.validateLoginId(loginId)
         userService.validateEmail(email)
         emailService.deleteRegisterCode(email)
 
-        val user = userService.saveUser(loginId, loginPassword, name, email)
+        val user = userService.saveUser(loginId, loginPassword, name, email, privacyPolicyVersion)
 
         discordService.sendUserRegister(user)
 
@@ -149,6 +150,14 @@ class UserFacade(
     }
 
     fun getUser(loginId: String) = UserDto.of(userService.getUser(loginId))
+
+    // 동의 기능 전에 가입한 계정이 관리자 화면에 들어올 때 받는 동의. 다시 보내면 마지막 동의로 덮어쓴다.
+    fun recordPrivacyConsent(loginId: String, privacyPolicyVersion: String): UserDto {
+        val user = userService.getUser(loginId)
+        val saved = userService.recordPrivacyConsent(user, privacyPolicyVersion)
+        log.info("[AUDIT] action=PRIVACY_CONSENT userId={} policyVersion={}", saved.id, privacyPolicyVersion)
+        return UserDto.of(saved)
+    }
 
     /**
      * 탈퇴. 계정의 개인정보는 지우거나 익명값으로 바꾸고, 운영한 주점과 주문 기록은 매출 통계로 남긴다.
