@@ -38,17 +38,29 @@ class UserService(
         return userRepository.save(user)
     }
 
-    fun saveUser(loginId: String, loginPassword: String, name: String, email: String): User {
-        return userRepository.save(
-            User(
-                loginId = loginId,
-                loginPassword = passwordEncoder.encode(loginPassword),
-                name = name,
-                email = email,
-                role = UserRole.ADMIN,
-                members = mutableListOf()
-            )
+    fun saveUser(
+        loginId: String,
+        loginPassword: String,
+        name: String,
+        email: String,
+        privacyPolicyVersion: String,
+        now: LocalDateTime = LocalDateTime.now()
+    ): User {
+        val user = User(
+            loginId = loginId,
+            loginPassword = passwordEncoder.encode(loginPassword),
+            name = name,
+            email = email,
+            role = UserRole.ADMIN,
+            members = mutableListOf()
         )
+        user.recordPrivacyConsent(privacyPolicyVersion, now)
+        return userRepository.save(user)
+    }
+
+    fun recordPrivacyConsent(user: User, privacyPolicyVersion: String, now: LocalDateTime = LocalDateTime.now()): User {
+        user.recordPrivacyConsent(privacyPolicyVersion, now)
+        return userRepository.save(user)
     }
 
     fun hasAcquisitionSurvey(user: User): Boolean {
