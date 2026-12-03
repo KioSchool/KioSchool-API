@@ -3,6 +3,7 @@ package com.kioschool.kioschoolapi.domain.user.controller
 import com.kioschool.kioschoolapi.domain.user.dto.admin.AcquisitionRequestBody
 import com.kioschool.kioschoolapi.domain.user.dto.admin.AcquisitionSurveyStatusResponse
 import com.kioschool.kioschoolapi.domain.user.dto.admin.CreateSuperUserRequestBody
+import com.kioschool.kioschoolapi.domain.user.dto.admin.PrivacyConsentRequestBody
 import com.kioschool.kioschoolapi.domain.user.dto.admin.RegisterAccountUrlRequestBody
 import com.kioschool.kioschoolapi.domain.user.dto.admin.WithdrawRequestBody
 import com.kioschool.kioschoolapi.domain.user.dto.common.UserDto
@@ -25,6 +26,18 @@ class AdminUserController(
     @GetMapping("/user")
     fun getUser(@AdminUsername username: String): UserDto {
         return userFacade.getUser(username)
+    }
+
+    @Operation(
+        summary = "개인정보 수집·이용 동의",
+        description = "동의 기록이 없는 계정(privacyConsentRequired = true)이 만 14세 이상 확인과 함께 동의한 것을 기록합니다.<br>동의한 개인정보처리방침 시행일을 함께 남깁니다.<br>확인이나 동의가 빠지면 400(INVALID_INPUT)을 반환합니다."
+    )
+    @PostMapping("/user/privacy-consent")
+    fun recordPrivacyConsent(
+        @AdminUsername username: String,
+        @Valid @RequestBody body: PrivacyConsentRequestBody
+    ): UserDto {
+        return userFacade.recordPrivacyConsent(username, body.privacyPolicyVersion)
     }
 
     @Operation(
