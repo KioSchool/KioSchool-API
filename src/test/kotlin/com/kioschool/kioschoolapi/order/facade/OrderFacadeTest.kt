@@ -1,6 +1,7 @@
 package com.kioschool.kioschoolapi.order.facade
 
 import com.kioschool.kioschoolapi.domain.order.dto.request.OrderProductRequestBody
+import com.kioschool.kioschoolapi.domain.order.entity.GhostType
 import com.kioschool.kioschoolapi.domain.order.entity.Order
 import com.kioschool.kioschoolapi.domain.order.entity.OrderProduct
 import com.kioschool.kioschoolapi.domain.order.entity.OrderSession
@@ -12,6 +13,7 @@ import com.kioschool.kioschoolapi.domain.order.facade.OrderFacade
 import com.kioschool.kioschoolapi.domain.order.service.OrderService
 import com.kioschool.kioschoolapi.domain.product.entity.Product
 import com.kioschool.kioschoolapi.domain.product.service.ProductService
+import com.kioschool.kioschoolapi.domain.workspace.entity.WorkspaceTable
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.factory.SampleEntity
 import com.kioschool.kioschoolapi.global.common.entity.BaseEntity
@@ -1323,9 +1325,11 @@ class OrderFacadeTest : DescribeSpec({
     describe("endOrderSession") {
         it("should throw CustomException when order session has no valid orders and isGhost is null") {
             val username = "test"
-            val workspaceId = SampleEntity.orderSession.workspace.id
+            val workspaceId = SampleEntity.workspace.id
             val tableNumber = 1
             val orderSessionId = 1L
+            val session = SampleEntity.orderSessionWithId(orderSessionId)
+            val table = SampleEntity.workspaceTableWithId(1L).apply { orderSession = session }
 
             every { workspaceService.checkAccessible(username, workspaceId) } just Runs
             every { workspaceService.getWorkspace(workspaceId) } returns SampleEntity.workspace
@@ -1334,9 +1338,9 @@ class OrderFacadeTest : DescribeSpec({
                     SampleEntity.workspace,
                     tableNumber
                 )
-            } returns SampleEntity.workspaceTable
-            every { workspaceService.saveWorkspaceTable(any()) } returns SampleEntity.workspaceTable
-            every { orderService.getOrderSession(orderSessionId) } returns SampleEntity.orderSession
+            } returns table
+            every { workspaceService.saveWorkspaceTable(any()) } returns table
+            every { orderService.getOrderSession(orderSessionId) } returns session
             every { orderService.getAllOrdersByOrderSession(any()) } returns emptyList()
 
             val ex = assertThrows<CustomException> {
@@ -1349,15 +1353,17 @@ class OrderFacadeTest : DescribeSpec({
             verify { workspaceService.getWorkspaceTable(SampleEntity.workspace, tableNumber) }
             verify { workspaceService.saveWorkspaceTable(any()) }
             verify { orderService.getOrderSession(orderSessionId) }
-            verify { orderService.getAllOrdersByOrderSession(SampleEntity.orderSession) }
+            verify { orderService.getAllOrdersByOrderSession(session) }
             verify(exactly = 0) { orderService.saveOrderSession(any()) }
         }
 
         it("should end order session when order session has no valid orders and isGhost is true") {
             val username = "test"
-            val workspaceId = SampleEntity.orderSession.workspace.id
+            val workspaceId = SampleEntity.workspace.id
             val tableNumber = 1
             val orderSessionId = 1L
+            val session = SampleEntity.orderSessionWithId(orderSessionId)
+            val table = SampleEntity.workspaceTableWithId(1L).apply { orderSession = session }
 
             every { workspaceService.checkAccessible(username, workspaceId) } just Runs
             every { workspaceService.getWorkspace(workspaceId) } returns SampleEntity.workspace
@@ -1366,23 +1372,23 @@ class OrderFacadeTest : DescribeSpec({
                     SampleEntity.workspace,
                     tableNumber
                 )
-            } returns SampleEntity.workspaceTable
-            every { workspaceService.saveWorkspaceTable(any()) } returns SampleEntity.workspaceTable
-            every { orderService.getOrderSession(orderSessionId) } returns SampleEntity.orderSession
-            every { orderService.getAllOrdersByOrderSession(SampleEntity.orderSession) } returns emptyList()
-            every { orderService.saveOrderSession(any()) } returns SampleEntity.orderSession
+            } returns table
+            every { workspaceService.saveWorkspaceTable(any()) } returns table
+            every { orderService.getOrderSession(orderSessionId) } returns session
+            every { orderService.getAllOrdersByOrderSession(session) } returns emptyList()
+            every { orderService.saveOrderSession(any()) } returns session
 
             val result =
                 sut.endOrderSession(username, workspaceId, tableNumber, orderSessionId, true)
 
-            assert(result.id == SampleEntity.orderSession.id)
+            assert(result.id == session.id)
 
             verify { workspaceService.checkAccessible(username, workspaceId) }
             verify { workspaceService.getWorkspace(workspaceId) }
             verify { workspaceService.getWorkspaceTable(SampleEntity.workspace, tableNumber) }
             verify { workspaceService.saveWorkspaceTable(any()) }
             verify { orderService.getOrderSession(orderSessionId) }
-            verify { orderService.getAllOrdersByOrderSession(SampleEntity.orderSession) }
+            verify { orderService.getAllOrdersByOrderSession(session) }
             verify { orderService.saveOrderSession(any()) }
         }
 
@@ -1401,6 +1407,99 @@ class OrderFacadeTest : DescribeSpec({
             assertEquals(null, orderSession.endAt)
             verify(exactly = 0) { workspaceService.saveWorkspaceTable(any()) }
             verify(exactly = 0) { orderService.saveOrderSession(any()) }
+        }
+
+        describe("테이블에 지금 붙은 세션") {
+            val workspaceId = SampleEntity.workspace.id
+            val startedAt = LocalDateTime.now().minusMinutes(90)
+            val endedAt = startedAt.plusMinutes(60)
+
+            fun stub(table: WorkspaceTable, orderSession: OrderSession, orders: List<Order>) {
+                every { workspaceService.checkAccessible("test", workspaceId) } just Runs
+                every { workspaceService.getWorkspace(workspaceId) } returns SampleEntity.workspace
+                every { workspaceService.getWorkspaceTable(SampleEntity.workspace, 1) } returns table
+                every { workspaceService.saveWorkspaceTable(table) } returns table
+                every { orderService.getOrderSession(orderSession.id) } returns orderSession
+                every { orderService.getAllOrdersByOrderSession(orderSession) } returns orders
+                every { orderService.saveOrderSession(orderSession) } returns orderSession
+            }
+
+            fun endedSession() = SampleEntity.orderSessionWithId(5L, orderCount = 2, totalOrderPrice = 10000).apply {
+                createdAt = startedAt
+                endAt = endedAt
+                usageTime = 60
+                ghostType = GhostType.USER
+                customerName = "앞손님"
+            }
+
+            it("종료하는 세션이 붙어 있으면 테이블을 비운다") {
+                val session = SampleEntity.orderSessionWithId(5L).apply { createdAt = startedAt }
+                val table = SampleEntity.workspaceTableWithId(1L).apply { orderSession = session }
+                stub(table, session, listOf(Order(SampleEntity.workspace, 1, "손님", totalPrice = 7000, orderNumber = 1, orderSession = session)))
+
+                val result = sut.endOrderSession("test", workspaceId, 1, 5L)
+
+                table.orderSession shouldBe null
+                (session.endAt != null) shouldBe true
+                result.orderCount shouldBe 1
+                result.totalOrderPrice shouldBe 7000L
+            }
+
+            it("이미 끝난 세션을 다시 종료해도 새 손님 세션은 테이블에 남는다") {
+                val nextSession = SampleEntity.orderSessionWithId(6L)
+                val table = SampleEntity.workspaceTableWithId(1L).apply { orderSession = nextSession }
+                val session = endedSession()
+                stub(table, session, listOf(Order(SampleEntity.workspace, 1, "앞손님", totalPrice = 10000, orderNumber = 1, orderSession = session)))
+
+                sut.endOrderSession("test", workspaceId, 1, 5L)
+
+                table.orderSession shouldBe nextSession
+            }
+
+            it("이미 끝난 세션을 다시 종료하면 종료 시각과 집계를 그대로 돌려준다") {
+                val table = SampleEntity.workspaceTableWithId(1L)
+                val session = endedSession()
+                stub(table, session, listOf(Order(SampleEntity.workspace, 1, "다른이름", totalPrice = 7000, orderNumber = 1, orderSession = session)))
+
+                val result = sut.endOrderSession("test", workspaceId, 1, 5L)
+
+                result.endAt shouldBe endedAt
+                result.usageTime shouldBe 60
+                result.orderCount shouldBe 2
+                result.totalOrderPrice shouldBe 10000L
+                result.ghostType shouldBe GhostType.USER
+                session.customerName shouldBe "앞손님"
+            }
+
+            it("이미 끝난 빈 세션을 다시 종료해도 EMPTY_ORDER_SESSION을 던지지 않는다") {
+                val table = SampleEntity.workspaceTableWithId(1L)
+                val session = endedSession()
+                stub(table, session, emptyList())
+
+                sut.endOrderSession("test", workspaceId, 1, 5L).endAt shouldBe endedAt
+            }
+
+            it("끝난 세션이 테이블에 남아 있으면 종료 시각은 두고 테이블만 비운다") {
+                val session = endedSession()
+                val table = SampleEntity.workspaceTableWithId(1L).apply { orderSession = session }
+                stub(table, session, emptyList())
+
+                sut.endOrderSession("test", workspaceId, 1, 5L, true).endAt shouldBe endedAt
+
+                table.orderSession shouldBe null
+            }
+
+            it("끝나지 않았지만 테이블에 붙어 있지 않은 세션은 종료하고 테이블은 그대로 둔다") {
+                val nextSession = SampleEntity.orderSessionWithId(6L)
+                val table = SampleEntity.workspaceTableWithId(1L).apply { orderSession = nextSession }
+                val session = SampleEntity.orderSessionWithId(5L).apply { createdAt = startedAt }
+                stub(table, session, emptyList())
+
+                sut.endOrderSession("test", workspaceId, 1, 5L, false)
+
+                table.orderSession shouldBe nextSession
+                (session.endAt != null) shouldBe true
+            }
         }
     }
 
