@@ -15,7 +15,9 @@ data class UserDto(
     val accountUrl: String?,
     val account: AccountDto?,
     val createdAt: LocalDateTime?,
-    val updatedAt: LocalDateTime?
+    val updatedAt: LocalDateTime?,
+    // 동의 기능 전에 가입해 개인정보 수집·이용 동의 기록이 없는 계정. 관리자 화면에 들어올 때 동의를 받는다.
+    val privacyConsentRequired: Boolean,
 ) {
     companion object {
         fun of(user: User): UserDto {
@@ -27,7 +29,8 @@ data class UserDto(
                 accountUrl = user.accountUrl,
                 account = user.account?.let { AccountDto.of(it) },
                 createdAt = user.createdAt,
-                updatedAt = user.updatedAt
+                updatedAt = user.updatedAt,
+                privacyConsentRequired = user.privacyConsentedAt == null,
             )
         }
     }
