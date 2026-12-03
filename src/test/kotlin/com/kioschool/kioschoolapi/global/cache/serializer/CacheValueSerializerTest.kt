@@ -6,6 +6,8 @@ import com.kioschool.kioschoolapi.domain.order.dto.common.OrderProductDto
 import com.kioschool.kioschoolapi.domain.product.dto.common.ProductDto
 import com.kioschool.kioschoolapi.domain.workspace.dto.common.FocalPointDto
 import com.kioschool.kioschoolapi.domain.workspace.dto.common.WorkspaceImageDto
+import com.kioschool.kioschoolapi.domain.workspace.dto.common.WorkspaceSettingDto
+import com.kioschool.kioschoolapi.domain.workspace.entity.WorkspaceSetting
 import com.kioschool.kioschoolapi.factory.SampleEntity
 import com.kioschool.kioschoolapi.factory.SampleEntity.newProduct
 import com.kioschool.kioschoolapi.global.configuration.CacheConfiguration
@@ -50,6 +52,12 @@ class CacheValueSerializerTest : DescribeSpec({
             val dto = serializer.deserialize(legacy) as OrderProductDto
             dto.discountPrice shouldBe null
             dto.components shouldBe emptyList()
+        }
+
+        it("usePostpaid가 없던 WorkspaceSettingDto 캐시를 후불 꺼짐으로 읽는다") {
+            val legacy = withoutKeys(serializer.serialize(WorkspaceSettingDto.of(WorkspaceSetting())), "usePostpaid")
+
+            (serializer.deserialize(legacy) as WorkspaceSettingDto).usePostpaid shouldBe false
         }
     }
 })
