@@ -7,6 +7,7 @@ data class WorkspaceSettingDto(
     val id: Long,
     val useOrderSessionTimeLimit: Boolean,
     val orderSessionTimeLimitMinutes: Long,
+    val usePostpaid: Boolean,
     val createdAt: LocalDateTime?,
     val updatedAt: LocalDateTime?
 ) {
@@ -16,6 +17,7 @@ data class WorkspaceSettingDto(
                 id = workspaceSetting.id,
                 useOrderSessionTimeLimit = workspaceSetting.useOrderSessionTimeLimit,
                 orderSessionTimeLimitMinutes = workspaceSetting.orderSessionTimeLimitMinutes,
+                usePostpaid = workspaceSetting.usePostpaid,
                 createdAt = workspaceSetting.createdAt,
                 updatedAt = workspaceSetting.updatedAt
             )
