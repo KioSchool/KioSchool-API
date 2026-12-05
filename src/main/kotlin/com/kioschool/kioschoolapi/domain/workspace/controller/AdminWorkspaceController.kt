@@ -222,4 +222,16 @@ class AdminWorkspaceController(
             body.orderSessionTimeLimitMinutes,
         )
     }
+
+    @Operation(
+        summary = "워크스페이스 후불 설정 변경",
+        description = "켜면 손님 주문 화면이 송금·대기 화면을 건너뛰고 바로 주문을 넣습니다. 주문 상태 흐름은 그대로입니다."
+    )
+    @PutMapping("/workspace/setting/postpaid")
+    fun updatePostpaidSetting(
+        @AdminUsername username: String,
+        @RequestBody body: UpdatePostpaidSettingRequestBody
+    ): WorkspaceDto {
+        return workspaceFacade.updatePostpaidSetting(username, body.workspaceId, body.usePostpaid)
+    }
 }

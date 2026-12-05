@@ -25,6 +25,7 @@ import com.kioschool.kioschoolapi.domain.user.entity.User
 import com.kioschool.kioschoolapi.global.common.enums.UserRole
 import com.kioschool.kioschoolapi.domain.workspace.event.OrderSettingSnapshot
 import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceOrderSettingChangedEvent
+import com.kioschool.kioschoolapi.domain.workspace.event.WorkspacePostpaidSettingChangedEvent
 import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceTableCountChangedEvent
 import com.kioschool.kioschoolapi.global.common.entity.BaseEntity
 import org.springframework.context.ApplicationEventPublisher
@@ -1080,6 +1081,39 @@ class WorkspaceFacadeTest : DescribeSpec({
                     )
                 )
             }
+        }
+    }
+
+    describe("updatePostpaidSetting") {
+        it("should turn on postpaid and publish the change") {
+            val user = SampleEntity.user
+            val workspace = Workspace(name = "test", owner = user, workspaceSetting = WorkspaceSetting()).withId(1L)
+            every { userService.getUser("username") } returns user
+            every { workspaceService.getWorkspace(1L) } returns workspace
+            every { workspaceService.checkCanAccessWorkspace(user, workspace) } just Runs
+            every { workspaceService.saveWorkspace(workspace) } returns workspace
+
+            val result = sut.updatePostpaidSetting("username", 1L, true)
+
+            result.workspaceSetting.usePostpaid shouldBe true
+            verify { workspaceService.saveWorkspace(workspace) }
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(WorkspacePostpaidSettingChangedEvent(1L, false, true))
+            }
+        }
+
+        it("should neither save nor publish when the user cannot access the workspace") {
+            val user = SampleEntity.user
+            val workspace = Workspace(name = "test", owner = user, workspaceSetting = WorkspaceSetting()).withId(1L)
+            every { userService.getUser("username") } returns user
+            every { workspaceService.getWorkspace(1L) } returns workspace
+            every { workspaceService.checkCanAccessWorkspace(user, workspace) } throws CustomException(ErrorCode.WORKSPACE_INACCESSIBLE)
+
+            assertThrows<CustomException> { sut.updatePostpaidSetting("username", 1L, true) }
+
+            workspace.workspaceSetting.usePostpaid shouldBe false
+            verify(exactly = 0) { workspaceService.saveWorkspace(any()) }
+            verify(exactly = 0) { eventPublisher.publishEvent(any<WorkspacePostpaidSettingChangedEvent>()) }
         }
     }
 

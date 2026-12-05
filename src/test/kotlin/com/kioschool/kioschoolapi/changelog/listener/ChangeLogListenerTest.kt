@@ -14,6 +14,7 @@ import com.kioschool.kioschoolapi.domain.product.event.ProductDeletedEvent
 import com.kioschool.kioschoolapi.domain.product.event.ProductSnapshot
 import com.kioschool.kioschoolapi.domain.workspace.event.OrderSettingSnapshot
 import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceOrderSettingChangedEvent
+import com.kioschool.kioschoolapi.domain.workspace.event.WorkspacePostpaidSettingChangedEvent
 import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceTableCountChangedEvent
 import com.kioschool.kioschoolapi.global.common.enums.OrderStatus
 import com.kioschool.kioschoolapi.global.common.enums.ProductStatus
@@ -198,6 +199,16 @@ class ChangeLogListenerTest : DescribeSpec({
                 changeLogService.record(1L, ChangeTargetType.WORKSPACE, 1L, "session_time_limit_minutes", "90", "120")
             }
             verify(exactly = 2) { changeLogService.record(any(), any(), any(), any(), any(), any()) }
+        }
+    }
+
+    describe("WorkspacePostpaidSettingChangedEvent") {
+        it("should record the postpaid switch") {
+            sut.handle(WorkspacePostpaidSettingChangedEvent(1L, false, true))
+
+            verify(exactly = 1) {
+                changeLogService.record(1L, ChangeTargetType.WORKSPACE, 1L, "use_postpaid", "false", "true")
+            }
         }
     }
 
