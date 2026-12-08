@@ -67,6 +67,7 @@ class SuperAdminDonationFacade(
             daily = buildDaily(clicks, startDate, endDate),
             byAmount = bucketsOf(clicks) { it.amount?.toString() },
             byMethod = bucketsOf(clicks) { it.method },
+            byVariant = bucketsOf(clicks) { it.variant },
             byNoteIndex = bucketsOf(clicks) { it.noteIndex?.toString() },
             topWorkspaces = buildTopWorkspaces(clicks)
         )
@@ -98,12 +99,13 @@ class SuperAdminDonationFacade(
         keySelector: (CustomerDonationClick) -> String?
     ): List<CustomerDonationClickStatsDto.Bucket> {
         val total = clicks.size
-        return clicks.groupingBy(keySelector).eachCount()
-            .map { (key, count) ->
+        return clicks.groupBy(keySelector)
+            .map { (key, bucketClicks) ->
                 CustomerDonationClickStatsDto.Bucket(
                     key = key,
-                    clicks = count.toLong(),
-                    ratio = if (total > 0) count.toDouble() / total else 0.0
+                    clicks = bucketClicks.size.toLong(),
+                    ratio = if (total > 0) bucketClicks.size.toDouble() / total else 0.0,
+                    depositedClicks = bucketClicks.count { it.isDeposited }.toLong()
                 )
             }
             .sortedByDescending { it.clicks }
