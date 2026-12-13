@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS"
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+  <!-- 주점 안에서 테이블 번호로 찾는 조회(번호 하나, 번호 이하 목록)가 표 전체를 훑지 않게 한다. -->
+  <changeSet author="ji-inpark" id="workspace-table-index-1">
+    <createIndex indexName="idx_workspace_table_workspace_table_number" tableName="workspace_table">
+      <column name="workspace_id"/>
+      <column name="table_number"/>
+    </createIndex>
+  </changeSet>
+
+</databaseChangeLog>
