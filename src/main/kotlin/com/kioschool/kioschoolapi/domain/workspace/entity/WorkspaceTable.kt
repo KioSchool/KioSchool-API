@@ -6,11 +6,19 @@ import com.kioschool.kioschoolapi.global.common.entity.BaseEntity
 import jakarta.persistence.*
 
 @Entity
-@Table(name = "workspace_table")
+@Table(
+    name = "workspace_table",
+    indexes = [
+        Index(name = "idx_workspace_table_workspace_table_number", columnList = "workspace_id, table_number")
+    ]
+)
 class WorkspaceTable(
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "workspace_id")
     @JsonIgnore
     val workspace: Workspace,
+    // @Index의 columnList는 논리 이름으로 찾으므로, 인덱스에 쓰는 컬럼은 이름을 명시한다.
+    @Column(name = "table_number")
     val tableNumber: Int,
     @Column(unique = true)
     val tableHash: String,
