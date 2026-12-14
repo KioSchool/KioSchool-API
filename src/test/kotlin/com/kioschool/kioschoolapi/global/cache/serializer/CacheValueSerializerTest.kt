@@ -10,6 +10,7 @@ import com.kioschool.kioschoolapi.domain.workspace.dto.common.WorkspaceSettingDt
 import com.kioschool.kioschoolapi.domain.workspace.entity.WorkspaceSetting
 import com.kioschool.kioschoolapi.factory.SampleEntity
 import com.kioschool.kioschoolapi.factory.SampleEntity.newProduct
+import com.kioschool.kioschoolapi.factory.SampleEntity.newSetProduct
 import com.kioschool.kioschoolapi.global.configuration.CacheConfiguration
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -36,12 +37,27 @@ class CacheValueSerializerTest : DescribeSpec({
         }
     }
 
+    describe("ProductDto") {
+        it("세트 구성품까지 캐시 왕복이 된다") {
+            val dto = ProductDto.of(newSetProduct(20, listOf(newProduct(10), null)))
+
+            serializer.deserialize(serializer.serialize(dto)) shouldBe dto
+        }
+    }
+
     // 배포 전 캐시 모양은 손으로 쓰지 않고, 지금 DTO를 직렬화한 뒤 새로 생긴 키를 지워 만든다.
     describe("배포 전 캐시 호환") {
         it("discountPrice가 없던 ProductDto 캐시를 읽는다") {
             val legacy = withoutKeys(serializer.serialize(ProductDto.of(newProduct(1))), "discountPrice")
 
             (serializer.deserialize(legacy) as ProductDto).discountPrice shouldBe null
+        }
+
+        it("components가 없던 ProductDto 캐시를 빈 구성품으로 읽는다") {
+            val set = newSetProduct(20, listOf(newProduct(10)))
+            val legacy = withoutKeys(serializer.serialize(ProductDto.of(set)), "components")
+
+            (serializer.deserialize(legacy) as ProductDto).components shouldBe emptyList()
         }
 
         it("discountPrice·components가 없던 OrderProductDto 캐시를 읽는다") {
