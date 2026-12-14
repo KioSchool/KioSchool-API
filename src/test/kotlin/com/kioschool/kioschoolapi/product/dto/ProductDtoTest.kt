@@ -3,6 +3,7 @@ package com.kioschool.kioschoolapi.product.dto
 import com.kioschool.kioschoolapi.domain.product.dto.common.AdminProductDto
 import com.kioschool.kioschoolapi.domain.product.dto.common.ConditionProductDto
 import com.kioschool.kioschoolapi.domain.product.dto.common.LinkedSetDto
+import com.kioschool.kioschoolapi.domain.product.dto.common.ProductComponentDto
 import com.kioschool.kioschoolapi.domain.product.dto.common.ProductDto
 import com.kioschool.kioschoolapi.factory.SampleEntity.newProduct
 import com.kioschool.kioschoolapi.factory.SampleEntity.newSetProduct
@@ -24,6 +25,19 @@ class ProductDtoTest : DescribeSpec({
 
         it("일반 상품은 discountPrice가 null") {
             ProductDto.of(newProduct(10)).discountPrice shouldBe null
+        }
+
+        it("세트는 구성품의 이름·수량을 순서대로 싣는다") {
+            val set = newSetProduct(20, listOf(newProduct(10), null))
+
+            ProductDto.of(set).components shouldBe listOf(
+                ProductComponentDto("component0", 1, 0),
+                ProductComponentDto("component1", 1, 1)
+            )
+        }
+
+        it("일반 상품은 구성품이 비어 있다") {
+            ProductDto.of(newProduct(10)).components shouldBe emptyList()
         }
     }
 
