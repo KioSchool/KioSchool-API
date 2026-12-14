@@ -11,6 +11,8 @@ import org.aspectj.lang.annotation.Pointcut
 import org.aspectj.lang.reflect.MethodSignature
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
+import org.springframework.data.domain.Page
+import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Component
 import org.springframework.util.StopWatch
 import org.springframework.web.context.request.RequestContextHolder
@@ -22,6 +24,10 @@ import kotlin.coroutines.Continuation
 @Aspect
 @Component
 class LoggingAspect(private val objectMapper: ObjectMapper) {
+
+    companion object {
+        const val OMITTED_GET_BODY = "[GET body omitted]"
+    }
 
     private val log = LoggerFactory.getLogger(this.javaClass)
 
@@ -74,7 +80,7 @@ class LoggingAspect(private val objectMapper: ObjectMapper) {
             log.info(
                 "<-- [{}] {}#{}() returned: {} ({}ms)",
                 requestId, className, methodName,
-                safeSerialize(filterWebObjects(result)),
+                describeResult(result),
                 stopWatch.totalTimeMillis
             )
             result
@@ -126,6 +132,26 @@ class LoggingAspect(private val objectMapper: ObjectMapper) {
         } finally {
             MDC.remove("requestId")
         }
+    }
+
+    // GET 응답 본문은 로그 용량의 대부분(2026-11-21 prod 기준 92%가 응답 본문, 테이블·실시간 주문 폴링)이라 형태·건수만 남긴다.
+    // 같은 화면을 다시 불러오면 볼 수 있는 내용이고, 무엇을 바꿨는지 남겨야 하는 쓰기 요청은 본문을 그대로 남긴다
+    private fun describeResult(result: Any?): String {
+        val method = resolveHttpInfo().first
+        if (method != "GET" && method != "HEAD") return safeSerialize(filterWebObjects(result))
+        return "$OMITTED_GET_BODY ${summarize(result)}"
+    }
+
+    private fun summarize(obj: Any?): String = when (obj) {
+        null -> "null"
+        is Number, is Boolean, is Enum<*> -> obj.toString()
+        is CharSequence -> "String(length=${obj.length})"
+        is Page<*> -> "Page(size=${obj.numberOfElements}, total=${obj.totalElements})"
+        is Collection<*> -> "${obj.javaClass.simpleName}(size=${obj.size})"
+        is Map<*, *> -> "${obj.javaClass.simpleName}(size=${obj.size})"
+        is Array<*> -> "Array(size=${obj.size})"
+        is ResponseEntity<*> -> "ResponseEntity(status=${obj.statusCode.value()}, body=${summarize(obj.body)})"
+        else -> obj.javaClass.simpleName
     }
 
     private fun resolveHttpInfo(): Pair<String, String> {
