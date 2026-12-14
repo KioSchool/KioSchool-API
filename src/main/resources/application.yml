@@ -7,8 +7,10 @@ spring:
       logging:
         # GCP Log Explorer에서 로그를 분리해서 보기 위한 식별자 (예: kioschool-server-dev, kioschool-server-prod)
         log-id: "kioschool-server-${spring.profiles.active:default}"
+      # Cloud Trace로 보내지 않는다(2026-12, GCP로 보내는 양 줄이기). 2026-10 확인 때 조회도 안 돼서(빈 화면·429) 쓰지 못했다.
+      # Prometheus의 메서드별 처리 시간(kioschool.domain)은 트레이싱과 따로 남는다
       trace:
-        enabled: true
+        enabled: false
   servlet:
     multipart:
       max-file-size: 20MB
@@ -97,9 +99,7 @@ bolta:
   api-key: "${BOLTA_API_KEY:}"
 management:
   tracing:
-    enabled: true
-    sampling:
-      probability: 0.1 # 10% 샘플링
+    enabled: false
   stackdriver:
     metrics:
       export:
