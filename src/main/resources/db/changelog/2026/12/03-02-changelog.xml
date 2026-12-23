@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS"
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+  <!-- 개인정보 수집·이용 동의 기록. 이 기능 전에 가입한 계정은 비어 있고, 관리자 화면에 들어올 때 한 번 물어 채운다.
+       privacy_policy_version은 동의할 때 보여 준 개인정보처리방침 시행일이다. -->
+  <changeSet author="ji-inpark" id="user-privacy-consent-1">
+    <addColumn schemaName="public" tableName="user">
+      <column name="privacy_consented_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="privacy_policy_version" type="VARCHAR(30)"/>
+      <column name="age_over_14_confirmed_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+    </addColumn>
+  </changeSet>
+
+</databaseChangeLog>

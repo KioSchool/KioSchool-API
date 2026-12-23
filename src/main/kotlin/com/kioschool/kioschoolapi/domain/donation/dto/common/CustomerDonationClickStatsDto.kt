@@ -7,12 +7,15 @@ data class CustomerDonationClickStatsDto(
     val daily: List<DailyPoint>,
     val byAmount: List<Bucket>,
     val byMethod: List<Bucket>,
+    // 창 모양 id. 12/8 아래 창부터 anchor-sheet, 그 전 가운데 창은 anchor.
+    val byVariant: List<Bucket>,
+    // 가운데 창(anchor)에서만 기록했다. 배포 중인 슈퍼어드민 화면이 읽어서 남겨 둔다.
     val byNoteIndex: List<Bucket>,
     val topWorkspaces: List<WorkspaceItem>
 ) {
     data class Summary(
         val totalClicks: Long,
-        // 계좌 복사 후 토스로 다시 누르면 한 주문에 클릭이 여러 건 쌓인다.
+        // '한 번 더 응원하기'나 수단을 바꿔 다시 누르면 한 주문에 클릭이 여러 건 쌓인다.
         val uniqueOrders: Long,
         val clickedAmountSum: Long,
         val averageAmount: Long,
@@ -37,7 +40,8 @@ data class CustomerDonationClickStatsDto(
     data class Bucket(
         val key: String?,
         val clicks: Long,
-        val ratio: Double
+        val ratio: Double,
+        val depositedClicks: Long
     )
 
     data class WorkspaceItem(

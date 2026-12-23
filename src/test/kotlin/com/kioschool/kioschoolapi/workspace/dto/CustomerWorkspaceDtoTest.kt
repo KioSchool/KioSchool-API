@@ -9,6 +9,7 @@ import com.kioschool.kioschoolapi.factory.SampleEntity
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContainAnyOf
+import io.kotest.matchers.shouldBe
 
 class CustomerWorkspaceDtoTest : DescribeSpec({
     val objectMapper = ObjectMapper().registerKotlinModule().registerModule(JavaTimeModule())
@@ -19,5 +20,12 @@ class CustomerWorkspaceDtoTest : DescribeSpec({
 
         fields shouldNotContainAnyOf listOf("owner", "memo")
         fields shouldContainAll listOf("id", "name", "products", "images", "description", "notice", "tableCount")
+    }
+
+    it("손님 화면이 결제 화면을 건너뛸지 알 수 있게 후불 설정을 싣는다") {
+        val dto = CustomerWorkspaceDto.of(WorkspaceDto.of(SampleEntity.workspace))
+        val setting = objectMapper.readTree(objectMapper.writeValueAsString(dto)).get("workspaceSetting")
+
+        setting.get("usePostpaid").isBoolean shouldBe true
     }
 })

@@ -11,6 +11,7 @@ import com.kioschool.kioschoolapi.domain.order.event.OrderStatusChangedEvent
 import com.kioschool.kioschoolapi.domain.product.event.ProductChangedEvent
 import com.kioschool.kioschoolapi.domain.product.event.ProductDeletedEvent
 import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceOrderSettingChangedEvent
+import com.kioschool.kioschoolapi.domain.workspace.event.WorkspacePostpaidSettingChangedEvent
 import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceTableCountChangedEvent
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
@@ -116,6 +117,11 @@ class ChangeLogListener(
             event.before.timeLimitMinutes.toString(),
             event.after.timeLimitMinutes.toString()
         )
+    }
+
+    @EventListener
+    fun handle(event: WorkspacePostpaidSettingChangedEvent) {
+        recordWorkspace(event.workspaceId, "use_postpaid", event.before.toString(), event.after.toString())
     }
 
     @EventListener

@@ -53,7 +53,7 @@ class UserController(
 
     @Operation(
         summary = "회원가입",
-        description = "이메일 인증이 되어있어야지만 회원가입에 성공합니다.<br>회원가입 성공 시 쿠키에 access token과 refresh token을 담아 반환합니다."
+        description = "이메일 인증이 되어있어야지만 회원가입에 성공합니다.<br>만 14세 이상 확인과 개인정보 수집·이용 동의가 없으면 400(INVALID_INPUT)을 반환합니다.<br>회원가입 성공 시 쿠키에 access token과 refresh token을 담아 반환합니다."
     )
     @PostMapping("/register")
     @ResponseBody
@@ -61,7 +61,7 @@ class UserController(
         @Valid @RequestBody body: RegisterRequestBody,
         response: HttpServletResponse
     ): ResponseEntity<String> {
-        return userFacade.register(response, body.id, body.password, body.name, body.email)
+        return userFacade.register(response, body.id, body.password, body.name, body.email, body.privacyPolicyVersion)
     }
 
     @Operation(summary = "ID 중복 체크", description = "중복되는 ID가 있으면 true를 반환합니다.")

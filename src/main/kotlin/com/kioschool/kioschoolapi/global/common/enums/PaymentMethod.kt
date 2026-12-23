@@ -5,4 +5,7 @@ enum class PaymentMethod {
     TOSS,
     BANK_TRANSFER,
     KAKAOPAY,
+
+    // 후불 주점이라 송금 화면 없이 주문했다. 계산은 나중에 운영진이 받는다.
+    POSTPAID,
 }

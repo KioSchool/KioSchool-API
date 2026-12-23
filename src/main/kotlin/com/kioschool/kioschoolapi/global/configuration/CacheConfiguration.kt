@@ -103,9 +103,17 @@ class CacheConfiguration : CachingConfigurer {
                     cacheValueSerializer()
                 )
             )
-            .entryTtl(Duration.ofMinutes(30))
+            // 주점·상품·카테고리는 쓸 때 비우므로 TTL은 비우기를 놓쳤을 때의 안전망이다.
+            // 2026-11~12 prod 요청 30일을 다시 돌려 보면 5분이 30분 적중률의 대부분을 지킨다(주점 92%→85%).
+            .entryTtl(Duration.ofMinutes(5))
 
-        val cacheConfigurations = CacheNames.ALL.associateWith { redisCacheConfiguration }
+        val cacheConfigurations = CacheNames.ALL.associateWith { redisCacheConfiguration } + mapOf(
+            // 손님 대기 화면이 5초마다 조회해서 1분이어도 대부분 캐시에서 나간다. 옛 상태를 보는 시간을 1분 안으로 묶는다.
+            CacheNames.ORDERS to redisCacheConfiguration.entryTtl(Duration.ofMinutes(1)),
+            // 지난 날 통계는 한 번 계산하면 그대로고, 인사이트 카드는 하루 한 번 생성할 때 비운다.
+            CacheNames.HISTORY_STATISTICS to redisCacheConfiguration.entryTtl(Duration.ofMinutes(30)),
+            CacheNames.INSIGHT_CARD to redisCacheConfiguration.entryTtl(Duration.ofMinutes(30)),
+        )
 
         // 통계를 켜야 cache.gets{result=hit|miss} 메트릭에 값이 찬다 (꺼져 있으면 항상 0)
         val cacheWriter = RedisCacheWriter.nonLockingRedisCacheWriter(redisConnectionFactory)

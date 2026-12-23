@@ -20,6 +20,7 @@ import com.kioschool.kioschoolapi.domain.workspace.dto.request.UpdateWorkspaceIm
 import com.kioschool.kioschoolapi.domain.workspace.entity.WorkspaceTable
 import com.kioschool.kioschoolapi.domain.workspace.event.OrderSettingSnapshot
 import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceOrderSettingChangedEvent
+import com.kioschool.kioschoolapi.domain.workspace.event.WorkspacePostpaidSettingChangedEvent
 import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceTableCountChangedEvent
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.global.cache.constant.CacheNames
@@ -269,6 +270,21 @@ class WorkspaceFacade(
                 OrderSettingSnapshot(useOrderSessionTimeLimit, orderSessionTimeLimitMinutes)
             )
         )
+        return WorkspaceDto.of(saved)
+    }
+
+    fun updatePostpaidSetting(username: String, workspaceId: Long, usePostpaid: Boolean): WorkspaceDto {
+        val user = userService.getUser(username)
+        val workspace = workspaceService.getWorkspace(workspaceId)
+
+        workspaceService.checkCanAccessWorkspace(user, workspace)
+
+        val setting = workspace.workspaceSetting
+        val before = setting.usePostpaid
+        setting.usePostpaid = usePostpaid
+
+        val saved = workspaceService.saveWorkspace(workspace)
+        eventPublisher.publishEvent(WorkspacePostpaidSettingChangedEvent(workspace.id, before, usePostpaid))
         return WorkspaceDto.of(saved)
     }
 

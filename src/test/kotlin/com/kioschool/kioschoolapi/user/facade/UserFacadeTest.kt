@@ -219,6 +219,7 @@ class UserFacadeTest : DescribeSpec({
             val loginPassword = "test"
             val name = "test"
             val email = "test@test.com"
+            val privacyPolicyVersion = "2026년 11월 10일"
             val response = MockHttpServletResponse()
 
             every { userService.validateLoginId(loginId) } just Runs
@@ -229,14 +230,16 @@ class UserFacadeTest : DescribeSpec({
                     loginId,
                     loginPassword,
                     name,
-                    email
+                    email,
+                    privacyPolicyVersion,
+                    any()
                 )
             } returns SampleEntity.user
             every { discordService.sendUserRegister(any()) } just Runs
             every { jwtProvider.createToken(any()) } returns "token"
             every { userSessionService.create(any(), any()) } returns "1.secret"
 
-            val result = sut.register(response, loginId, loginPassword, name, email)
+            val result = sut.register(response, loginId, loginPassword, name, email, privacyPolicyVersion)
 
             val cookies = response.setCookies()
             cookies[0] shouldStartWith "Authorization=token; Path=/; Max-Age=1800;"
@@ -246,7 +249,7 @@ class UserFacadeTest : DescribeSpec({
             verify { userService.validateLoginId(loginId) }
             verify { userService.validateEmail(email) }
             verify { emailService.deleteRegisterCode(email) }
-            verify { userService.saveUser(loginId, loginPassword, name, email) }
+            verify { userService.saveUser(loginId, loginPassword, name, email, privacyPolicyVersion, any()) }
             verify { discordService.sendUserRegister(any()) }
             verify { jwtProvider.createToken(any()) }
         }
@@ -256,19 +259,20 @@ class UserFacadeTest : DescribeSpec({
             val loginPassword = "test"
             val name = "test"
             val email = "test@test.com"
+            val privacyPolicyVersion = "2026년 11월 10일"
             val response = MockHttpServletResponse()
 
             every { userService.validateLoginId(loginId) } throws CustomException(ErrorCode.DUPLICATE_LOGIN_ID)
 
             val ex = assertThrows<CustomException> {
-                sut.register(response, loginId, loginPassword, name, email)
+                sut.register(response, loginId, loginPassword, name, email, privacyPolicyVersion)
             }
             assertEquals(ErrorCode.DUPLICATE_LOGIN_ID, ex.errorCode)
 
             verify { userService.validateLoginId(loginId) }
             verify(exactly = 0) { userService.validateEmail(any()) }
             verify(exactly = 0) { emailService.deleteRegisterCode(any()) }
-            verify(exactly = 0) { userService.saveUser(any(), any(), any(), any()) }
+            verify(exactly = 0) { userService.saveUser(any(), any(), any(), any(), any(), any()) }
             verify(exactly = 0) { discordService.sendUserRegister(any()) }
             verify(exactly = 0) { jwtProvider.createToken(any()) }
         }
@@ -278,20 +282,21 @@ class UserFacadeTest : DescribeSpec({
             val loginPassword = "test"
             val name = "test"
             val email = "test@test.com"
+            val privacyPolicyVersion = "2026년 11월 10일"
             val response = MockHttpServletResponse()
 
             every { userService.validateLoginId(loginId) } just Runs
             every { userService.validateEmail(email) } throws CustomException(ErrorCode.DUPLICATE_EMAIL)
 
             val ex = assertThrows<CustomException> {
-                sut.register(response, loginId, loginPassword, name, email)
+                sut.register(response, loginId, loginPassword, name, email, privacyPolicyVersion)
             }
             assertEquals(ErrorCode.DUPLICATE_EMAIL, ex.errorCode)
 
             verify { userService.validateLoginId(loginId) }
             verify { userService.validateEmail(email) }
             verify(exactly = 0) { emailService.deleteRegisterCode(any()) }
-            verify(exactly = 0) { userService.saveUser(any(), any(), any(), any()) }
+            verify(exactly = 0) { userService.saveUser(any(), any(), any(), any(), any(), any()) }
             verify(exactly = 0) { discordService.sendUserRegister(any()) }
             verify(exactly = 0) { jwtProvider.createToken(any()) }
         }
@@ -652,6 +657,35 @@ class UserFacadeTest : DescribeSpec({
             verify { userService.getUser(loginId) }
         }
 
+        it("동의 기록이 없는 계정이면 동의가 필요하다고 알려 준다") {
+            val user = User(
+                loginId = "legacy",
+                loginPassword = "encoded",
+                name = "예전 가입자",
+                email = null,
+                role = UserRole.ADMIN,
+                members = mutableListOf()
+            )
+            every { userService.getUser("legacy") } returns user
+
+            sut.getUser("legacy").privacyConsentRequired shouldBe true
+        }
+
+        it("동의 기록이 있는 계정이면 다시 묻지 않는다") {
+            val user = User(
+                loginId = "agreed",
+                loginPassword = "encoded",
+                name = "동의한 가입자",
+                email = "agreed@test.ac.kr",
+                role = UserRole.ADMIN,
+                members = mutableListOf()
+            )
+            user.recordPrivacyConsent("2026년 11월 10일", java.time.LocalDateTime.of(2026, 12, 3, 15, 0))
+            every { userService.getUser("agreed") } returns user
+
+            sut.getUser("agreed").privacyConsentRequired shouldBe false
+        }
+
         it("should throw CustomException(USER_NOT_FOUND) when user not found") {
             val loginId = "test"
 
@@ -663,6 +697,29 @@ class UserFacadeTest : DescribeSpec({
             assertEquals(ErrorCode.USER_NOT_FOUND, ex.errorCode)
 
             verify { userService.getUser(loginId) }
+        }
+    }
+
+    describe("recordPrivacyConsent") {
+        it("동의를 기록하고 더는 묻지 않는 사용자 정보를 돌려준다") {
+            val user = User(
+                loginId = "legacy",
+                loginPassword = "encoded",
+                name = "예전 가입자",
+                email = null,
+                role = UserRole.ADMIN,
+                members = mutableListOf()
+            )
+            every { userService.getUser("legacy") } returns user
+            every { userService.recordPrivacyConsent(user, "2026년 11월 10일", any()) } answers {
+                user.recordPrivacyConsent("2026년 11월 10일", thirdArg())
+                user
+            }
+
+            val result = sut.recordPrivacyConsent("legacy", "2026년 11월 10일")
+
+            result.privacyConsentRequired shouldBe false
+            verify { userService.recordPrivacyConsent(user, "2026년 11월 10일", any()) }
         }
     }
 

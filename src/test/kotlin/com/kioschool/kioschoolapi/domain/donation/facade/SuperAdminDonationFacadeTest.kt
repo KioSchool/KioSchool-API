@@ -33,13 +33,15 @@ class SuperAdminDonationFacadeTest : DescribeSpec({
         workspaceId: Long? = null,
         method: String? = "toss",
         amount: Int? = 2000,
-        depositAmount: Int? = null
+        depositAmount: Int? = null,
+        variant: String? = "anchor",
+        noteIndex: Int? = 0
     ) = CustomerDonationClick(
         orderId = orderId,
         workspaceId = workspaceId,
-        variant = "anchor",
+        variant = variant,
         method = method,
-        noteIndex = 0,
+        noteIndex = noteIndex,
         amount = amount,
         depositAmount = depositAmount
     ).apply { createdAt = at }
@@ -112,6 +114,32 @@ class SuperAdminDonationFacadeTest : DescribeSpec({
             result.byMethod.first().ratio shouldBe 0.5
             result.byMethod.sumOf { it.ratio } shouldBe 1.0
             result.summary.clickRatePerOrder shouldBe 0.0
+        }
+
+        it("수단·화면별 분해는 칸마다 입금 확인된 클릭 수를 함께 센다") {
+            every { customerDonationClickRepository.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(start, end) } returns listOf(
+                click(LocalDateTime.of(2026, 9, 10, 20, 0), method = "account", amount = null),
+                click(LocalDateTime.of(2026, 9, 10, 20, 1), method = "toss", depositAmount = 2000),
+                click(LocalDateTime.of(2026, 9, 11, 20, 0), method = "kakaopay", variant = "anchor-sheet", noteIndex = null, depositAmount = 2000),
+                click(LocalDateTime.of(2026, 9, 11, 20, 1), method = "kakaopay", variant = "anchor-sheet", noteIndex = null),
+                click(LocalDateTime.of(2026, 9, 11, 20, 2), method = "toss", variant = "anchor-sheet", noteIndex = null)
+            )
+            every { orderRepository.countByStatusNotAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(any(), any(), any()) } returns 0L
+            every { workspaceRepository.findAllById(emptyList()) } returns emptyList()
+
+            val result = sut.getCustomerClickStats(startDate, endDate)
+
+            result.byMethod.associate { it.key to (it.clicks to it.depositedClicks) } shouldBe mapOf(
+                "toss" to (2L to 1L),
+                "kakaopay" to (2L to 1L),
+                "account" to (1L to 0L)
+            )
+            result.byVariant.map { Triple(it.key, it.clicks, it.depositedClicks) } shouldBe listOf(
+                Triple("anchor-sheet", 3L, 1L),
+                Triple("anchor", 2L, 1L)
+            )
+            result.byVariant.sumOf { it.ratio } shouldBe 1.0
+            result.byNoteIndex.single { it.key == null }.clicks shouldBe 3L
         }
 
         it("주점별 순위는 클릭 수 기준이며 이름을 함께 내려준다") {

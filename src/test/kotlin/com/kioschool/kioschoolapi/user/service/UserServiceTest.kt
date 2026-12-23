@@ -124,10 +124,45 @@ class UserServiceTest : DescribeSpec({
             every { passwordEncoder.encode(loginPassword) } returns "encoded password"
 
             // Act
-            sut.saveUser(loginId, loginPassword, name, email) shouldBe SampleEntity.user
+            sut.saveUser(loginId, loginPassword, name, email, "2026년 11월 10일") shouldBe SampleEntity.user
 
             // Assert
             verify { repository.save(any<User>()) }
+        }
+
+        it("가입하면서 동의한 시각과 방침 시행일, 만 14세 확인 시각을 남긴다") {
+            val now = LocalDateTime.of(2026, 12, 3, 15, 0)
+            val saved = slot<User>()
+            every { repository.save(capture(saved)) } answers { saved.captured }
+            every { passwordEncoder.encode(any()) } returns "encoded password"
+
+            sut.saveUser("test", "test", "test", "test@test.com", "2026년 11월 10일", now)
+
+            saved.captured.privacyConsentedAt shouldBe now
+            saved.captured.privacyPolicyVersion shouldBe "2026년 11월 10일"
+            saved.captured.ageOver14ConfirmedAt shouldBe now
+        }
+    }
+
+    describe("recordPrivacyConsent") {
+        it("동의 기록이 없는 계정에 동의 시각과 방침 시행일, 만 14세 확인 시각을 남긴다") {
+            val now = LocalDateTime.of(2026, 12, 3, 15, 0)
+            val user = User(
+                loginId = "legacy",
+                loginPassword = "encoded",
+                name = "예전 가입자",
+                email = null,
+                role = UserRole.ADMIN,
+                members = mutableListOf()
+            )
+            every { repository.save(user) } returns user
+
+            sut.recordPrivacyConsent(user, "2026년 11월 10일", now)
+
+            user.privacyConsentedAt shouldBe now
+            user.privacyPolicyVersion shouldBe "2026년 11월 10일"
+            user.ageOver14ConfirmedAt shouldBe now
+            verify { repository.save(user) }
         }
     }
 
