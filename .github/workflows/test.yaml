@@ -4,6 +4,15 @@ on:
     branches:
       - main
   pull_request:
+env:
+  # main의 컴파일 결과. PR은 이 위에 바뀐 파일만 컴파일한다
+  COMPILE_STATE: |
+    .gradle
+    build/classes
+    build/generated
+    build/kotlin
+    build/resources
+    build/tmp
 jobs:
   test:
     name: test all
@@ -21,24 +30,50 @@ jobs:
           distribution: corretto
           cache: gradle
 
-      # 컴파일 결과(Gradle 빌드 캐시). 태그 배포는 main에서 저장한 캐시만 읽을 수 있어서 main에서만 저장한다
+      - name: Grant execute permissions for gradlew
+        run: chmod +x gradlew
+
+      # PR: 바뀐 것만 컴파일하고 영향받는 테스트만 돌린다
+      - name: Restore compile state of main
+        id: state
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.COMPILE_STATE }}
+          key: compile-state-none
+          restore-keys: compile-state-
+
+      - name: Test affected
+        if: github.event_name == 'pull_request'
+        env:
+          STATE_KEY: ${{ steps.state.outputs.cache-matched-key }}
+        run: python3 .github/scripts/test_affected.py "${STATE_KEY#compile-state-}"
+
+      # main: 전체 테스트를 돌리고, 배포와 PR이 쓸 컴파일 결과를 저장한다.
+      # 태그 배포와 PR은 main에서 저장한 캐시만 읽을 수 있다
       - name: Restore Gradle build cache
+        if: github.event_name == 'push'
         uses: actions/cache/restore@v6
         with:
           path: ~/.gradle/caches/build-cache-1
           key: gradle-build-cache-${{ github.sha }}
           restore-keys: gradle-build-cache-
 
-      - name: Grant execute permissions for gradlew
-        run: chmod +x gradlew
-
       # --rerun: 컴파일은 캐시를 쓰되 테스트는 항상 실제로 돌린다
-      - name: Test with gradle
+      - name: Test all
+        if: github.event_name == 'push'
         run: ./gradlew test --rerun --build-cache
 
       - name: Save Gradle build cache
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         uses: actions/cache/save@v6
         with:
           path: ~/.gradle/caches/build-cache-1
           key: gradle-build-cache-${{ github.sha }}
+
+      - name: Save compile state
+        if: github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.COMPILE_STATE }}
+          key: compile-state-${{ github.sha }}
