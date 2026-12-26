@@ -3,80 +3,85 @@ on:
   push:
     tags:
       - \d+\.\d+\.\d+
+
+permissions:
+  contents: read
+
+# 태그를 연달아 올려도 서버 교체가 겹치지 않게 하나씩 돌린다
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
 jobs:
   deploy:
     name: deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      # main의 Test 워크플로와 JDK가 같아야 컴파일 결과를 나눠 쓴다
       - name: Set up JDK
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@v6
         with:
           java-version: 17
-          distribution: 'corretto'
+          distribution: corretto
+          cache: gradle
 
-      - name: Grant execute permissions for gradlew
-        run: chmod +x gradlew
+      # main의 Test가 저장한 컴파일 결과. 없으면 처음부터 빌드한다
+      - name: Restore Gradle build cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-cache-${{ github.sha }}
+          restore-keys: gradle-build-cache-
 
       - name: Build
-        shell: bash
-        env:
-          GRADLE_PROPERTIES: ${{ secrets.GRADLE_PROPERTIES }}
-        run: >-
-          mkdir -p ~/.gradle/
-          
-          echo "GRADLE_USER_HOME=${HOME}/.gradle" >> $GITHUB_ENV          
-          
-          echo "${GRADLE_PROPERTIES}" > ~/.gradle/gradle.properties          
-          
-          ./gradlew bootJar
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v2
+        run: |
+          chmod +x gradlew
+          ./gradlew bootJar --build-cache
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
+        uses: docker/setup-buildx-action@v4
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v2
+        uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      - name: Extract Version
-        id: version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-
+      # 서버가 모두 ARM이라 arm64만 만든다.
+      # 파일 시각을 0으로 맞춰야 안 바뀐 라이브러리 계층이 배포마다 같은 것으로 인식돼 다시 올리고 받지 않는다
       - name: Build and push
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@v7
+        env:
+          SOURCE_DATE_EPOCH: 0
         with:
           context: .
-          file: ./Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
+          platforms: linux/arm64
+          outputs: type=image,push=true,rewrite-timestamp=true
           tags: |
-            ${{ secrets.DOCKER_USERNAME }}/kioschool-server
-            ${{ secrets.DOCKER_USERNAME }}/kioschool-server:${{ steps.version.outputs.VERSION }}
+            ${{ secrets.DOCKER_USERNAME }}/kioschool-server:${{ github.ref_name }}
+            ${{ secrets.DOCKER_USERNAME }}/kioschool-server:latest
 
+      # prod·dev 서버 SSH 키를 받는 외부 액션이라 커밋으로 고정한다
       - name: Deploy
-        uses: appleboy/ssh-action@master
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          SERVER_TAG: ${{ github.ref_name }}
         with:
           host: ${{ secrets.REMOTE_IP }}
           username: ${{ secrets.REMOTE_SSH_ID }}
           key: ${{ secrets.REMOTE_SSH_KEY }}
           port: ${{ secrets.REMOTE_SSH_PORT }}
+          envs: SERVER_TAG
           # 서버 설정은 KioSchool-Infra 저장소(~/KioSchool-Infra)로 관리한다 — 최신 설정을 받은 뒤 배포
           script: |
             cd ~/KioSchool-Infra/prod
             git pull --ff-only || echo "⚠️ 서버 설정 git pull 실패 — 서버에 있는 설정 그대로 배포합니다"
-            sudo bash update-server.sh
+            sudo bash update-server.sh "$SERVER_TAG"
 
       - name: Check server
-        uses: jtalk/url-health-check-action@v4
-        with:
-          url: https://api.kio-school.com/actuator/health
-          max-attempts: 7
-          retry-delay: 10s
+        run: curl -fsS --retry 7 --retry-delay 10 --retry-all-errors https://api.kio-school.com/actuator/health
