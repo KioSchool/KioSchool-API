@@ -9,10 +9,13 @@ import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRep
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRequestRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassSeasonRepository
 import com.kioschool.kioschoolapi.domain.user.entity.User
+import com.kioschool.kioschoolapi.domain.workspace.entity.Workspace
+import com.kioschool.kioschoolapi.domain.workspace.entity.WorkspaceSetting
 import com.kioschool.kioschoolapi.factory.SampleEntity
 import com.kioschool.kioschoolapi.global.common.enums.UserRole
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -244,6 +247,74 @@ class FestivalPassServiceTest : DescribeSpec({
             sut.checkUnlocked(superAdmin, workspace, LocalDate.of(2027, 5, 20))
 
             verify(exactly = 0) { passRepository.existsByUserIdAndSeasonCodeAndRevokedAtIsNull(any(), any()) }
+        }
+    }
+
+    describe("checkTableCount") {
+        val today = LocalDate.of(2027, 5, 20)
+
+        fun workspaceOf(tableCount: Int) = Workspace(
+            name = "컴공 주점",
+            owner = SampleEntity.userWithId(5L),
+            workspaceSetting = WorkspaceSetting(),
+            tableCount = tableCount
+        )
+
+        fun given(onSale: Boolean, hasPass: Boolean) {
+            if (!onSale) {
+                every {
+                    seasonRepository.findFirstByStartsOnLessThanEqualAndEndsOnGreaterThanEqual(any(), any())
+                } returns null
+            }
+            every { passRepository.existsByUserIdAndSeasonCodeAndRevokedAtIsNull(5L, "2027-SPRING") } returns hasPass
+        }
+
+        fun passes(current: Int, next: Int, onSale: Boolean = true, hasPass: Boolean = false) {
+            given(onSale, hasPass)
+
+            shouldNotThrowAny { sut.checkTableCount(user, workspaceOf(current), next, today) }
+        }
+
+        fun blocked(current: Int, next: Int) {
+            given(onSale = true, hasPass = false)
+
+            val exception = shouldThrow<CustomException> {
+                sut.checkTableCount(user, workspaceOf(current), next, today)
+            }
+
+            exception.errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUIRED
+        }
+
+        it("30개까지는 시즌을 찾지도 않고 통과한다") {
+            passes(20, 30)
+
+            verify(exactly = 0) {
+                seasonRepository.findFirstByStartsOnLessThanEqualAndEndsOnGreaterThanEqual(any(), any())
+            }
+        }
+
+        it("패스 없이 31개로 늘리면 막는다") {
+            blocked(20, 31)
+        }
+
+        it("패스가 있으면 31개로 늘린다") {
+            passes(20, 31, hasPass = true)
+        }
+
+        it("파는 시즌이 없으면 31개로 늘린다") {
+            passes(20, 31, onSale = false)
+        }
+
+        it("이미 45개면 그대로 저장한다") {
+            passes(45, 45)
+        }
+
+        it("이미 45개면 40개로 줄인다") {
+            passes(45, 40)
+        }
+
+        it("이미 45개여도 46개로 늘리면 막는다") {
+            blocked(45, 46)
         }
     }
 })

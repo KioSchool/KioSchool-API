@@ -5,6 +5,7 @@ import com.kioschool.kioschoolapi.domain.account.event.AccountChangedEvent
 import com.kioschool.kioschoolapi.domain.account.event.AccountSnapshot
 import com.kioschool.kioschoolapi.domain.changelog.repository.ChangeLogRepository
 import com.kioschool.kioschoolapi.domain.email.service.EmailService
+import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.insight.repository.DailyInsightCardRepository
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
 import com.kioschool.kioschoolapi.domain.order.repository.OrderSessionRepository
@@ -24,6 +25,7 @@ import com.kioschool.kioschoolapi.domain.workspace.event.WorkspacePostpaidSettin
 import com.kioschool.kioschoolapi.domain.workspace.event.WorkspaceTableCountChangedEvent
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.global.cache.constant.CacheNames
+import com.kioschool.kioschoolapi.global.common.util.BusinessDay
 import com.kioschool.kioschoolapi.global.discord.service.DiscordService
 import org.slf4j.LoggerFactory
 import org.springframework.cache.annotation.CacheEvict
@@ -47,7 +49,8 @@ class WorkspaceFacade(
     val dailyOrderStatisticRepository: DailyOrderStatisticRepository,
     val dailyInsightCardRepository: DailyInsightCardRepository,
     val changeLogRepository: ChangeLogRepository,
-    val eventPublisher: ApplicationEventPublisher
+    val eventPublisher: ApplicationEventPublisher,
+    val festivalPassService: FestivalPassService
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -133,6 +136,7 @@ class WorkspaceFacade(
         val workspace = workspaceService.getWorkspace(workspaceId)
 
         workspaceService.checkCanAccessWorkspace(user, workspace)
+        festivalPassService.checkTableCount(user, workspace, tableCount, BusinessDay.of(LocalDateTime.now()))
         val before = workspace.tableCount
         workspaceService.updateTableCount(workspace, tableCount)
         workspaceService.updateWorkspaceTables(workspace)

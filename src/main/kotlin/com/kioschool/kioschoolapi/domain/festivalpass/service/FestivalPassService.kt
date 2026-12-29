@@ -83,7 +83,16 @@ class FestivalPassService(
         if (!unlocked) throw CustomException(ErrorCode.FESTIVAL_PASS_REQUIRED)
     }
 
+    /** 이미 30개를 넘긴 주점도 그대로 두거나 줄일 수 있어야 해서, 늘릴 때만 본다. */
+    fun checkTableCount(user: User, workspace: Workspace, tableCount: Int, today: LocalDate) {
+        if (tableCount <= FREE_TABLE_COUNT || tableCount <= workspace.tableCount) return
+        if (findSeasonOnSale(today) == null) return
+
+        checkUnlocked(user, workspace, today)
+    }
+
     companion object {
+        private const val FREE_TABLE_COUNT = 30
         private const val OVERDUE_MINUTES = 60L
     }
 }

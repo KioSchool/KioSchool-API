@@ -2,6 +2,7 @@ package com.kioschool.kioschoolapi.workspace.facade
 
 import com.kioschool.kioschoolapi.domain.changelog.repository.ChangeLogRepository
 import com.kioschool.kioschoolapi.domain.email.service.EmailService
+import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.insight.repository.DailyInsightCardRepository
 import com.kioschool.kioschoolapi.domain.user.service.UserService
 import com.kioschool.kioschoolapi.domain.workspace.dto.common.TablePositionDto
@@ -50,8 +51,9 @@ class WorkspaceFacadeTest : DescribeSpec({
     val dailyInsightCardRepository = mockk<DailyInsightCardRepository>()
     val changeLogRepository = mockk<ChangeLogRepository>()
     val eventPublisher = mockk<ApplicationEventPublisher>(relaxed = true)
+    val festivalPassService = mockk<FestivalPassService>(relaxUnitFun = true)
 
-    val sut = WorkspaceFacade(userService, emailService, discordService, workspaceService, orderRepository, orderSessionRepository, dailyOrderStatisticRepository, dailyInsightCardRepository, changeLogRepository, eventPublisher)
+    val sut = WorkspaceFacade(userService, emailService, discordService, workspaceService, orderRepository, orderSessionRepository, dailyOrderStatisticRepository, dailyInsightCardRepository, changeLogRepository, eventPublisher, festivalPassService)
 
     beforeTest {
         mockkObject(userService)
@@ -1114,6 +1116,31 @@ class WorkspaceFacadeTest : DescribeSpec({
             workspace.workspaceSetting.usePostpaid shouldBe false
             verify(exactly = 0) { workspaceService.saveWorkspace(any()) }
             verify(exactly = 0) { eventPublisher.publishEvent(any<WorkspacePostpaidSettingChangedEvent>()) }
+        }
+    }
+
+    describe("updateTableCount 축제 패스") {
+        it("막히면 테이블 수를 바꾸지 않는다") {
+            val user = SampleEntity.user
+            val workspace = Workspace(
+                name = "test",
+                owner = user,
+                workspaceSetting = WorkspaceSetting(),
+                tableCount = 20
+            ).withId(207L)
+            every { userService.getUser("username") } returns user
+            every { workspaceService.getWorkspace(207L) } returns workspace
+            every { workspaceService.checkCanAccessWorkspace(user, workspace) } just Runs
+            every {
+                festivalPassService.checkTableCount(user, workspace, 31, any())
+            } throws CustomException(ErrorCode.FESTIVAL_PASS_REQUIRED)
+
+            val exception = assertThrows<CustomException> { sut.updateTableCount("username", 207L, 31) }
+
+            assertEquals(ErrorCode.FESTIVAL_PASS_REQUIRED, exception.errorCode)
+            verify(exactly = 0) { workspaceService.updateTableCount(any(), any()) }
+            verify(exactly = 0) { workspaceService.updateWorkspaceTables(any()) }
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
         }
     }
 
