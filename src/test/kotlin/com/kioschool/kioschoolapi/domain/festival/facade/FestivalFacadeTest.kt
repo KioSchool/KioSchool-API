@@ -2,6 +2,9 @@ package com.kioschool.kioschoolapi.domain.festival.facade
 
 import com.kioschool.kioschoolapi.domain.festival.dto.FestivalSource
 import com.kioschool.kioschoolapi.domain.festival.dto.OperatingDayDto
+import com.kioschool.kioschoolapi.domain.festival.entity.WorkspaceOperatingDay
+import com.kioschool.kioschoolapi.domain.festival.repository.WorkspaceOperatingDayRepository
+import com.kioschool.kioschoolapi.domain.festival.service.FestivalFinder
 import com.kioschool.kioschoolapi.domain.festival.service.WorkspaceOperatingDayService
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
 import com.kioschool.kioschoolapi.domain.statistics.entity.DailyOrderStatistic
@@ -25,12 +28,13 @@ class FestivalFacadeTest : DescribeSpec({
     val dailyOrderStatisticRepository = mockk<DailyOrderStatisticRepository>()
 
     val orderRepository = mockk<OrderRepository>()
+    val workspaceOperatingDayRepository = mockk<WorkspaceOperatingDayRepository>()
 
     val sut = FestivalFacade(
         workspaceService,
         workspaceOperatingDayService,
         dailyOrderStatisticRepository,
-        orderRepository
+        FestivalFinder(workspaceOperatingDayRepository, dailyOrderStatisticRepository, orderRepository)
     )
 
     fun statistic(date: LocalDate, orders: Int, revenue: Long) = mockk<DailyOrderStatistic> {
@@ -120,7 +124,10 @@ class FestivalFacadeTest : DescribeSpec({
 
         it("주문이 한 건도 없으면 적은 날짜만으로 만든다") {
             every { workspaceService.checkAccessible("admin", 1L) } just Runs
-            every { workspaceOperatingDayService.getDates(1L) } returns listOf(may20, may20.plusDays(1))
+            every { workspaceOperatingDayRepository.findAllByWorkspaceIdOrderByOperatingDate(1L) } returns
+                listOf(may20, may20.plusDays(1)).map {
+                    WorkspaceOperatingDay(SampleEntity.workspaceWithId(1L), it)
+                }
             every { orderRepository.findValidOrderTimes(1L) } returns emptyList()
             every { dailyOrderStatisticRepository.findManuallyExcludedDates(1L, any()) } returns emptyList()
 
@@ -133,7 +140,7 @@ class FestivalFacadeTest : DescribeSpec({
 
         it("15건 이상인데 숨긴 날은 사람이 숨긴 날이라 뺀다") {
             every { workspaceService.checkAccessible("admin", 1L) } just Runs
-            every { workspaceOperatingDayService.getDates(1L) } returns emptyList()
+            every { workspaceOperatingDayRepository.findAllByWorkspaceIdOrderByOperatingDate(1L) } returns emptyList()
             every { orderRepository.findValidOrderTimes(1L) } returns
                 List(15) { may20.plusDays(2).atTime(20, 0) } + List(15) { may20.plusDays(1).atTime(1, 19) }
             every { dailyOrderStatisticRepository.findManuallyExcludedDates(1L, 15) } returns listOf(may20)

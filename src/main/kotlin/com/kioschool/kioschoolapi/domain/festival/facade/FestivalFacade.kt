@@ -3,10 +3,8 @@ package com.kioschool.kioschoolapi.domain.festival.facade
 import com.kioschool.kioschoolapi.domain.festival.dto.FestivalsDto
 import com.kioschool.kioschoolapi.domain.festival.dto.OperatingDayDto
 import com.kioschool.kioschoolapi.domain.festival.dto.OperatingDaysDto
-import com.kioschool.kioschoolapi.domain.festival.service.FestivalCalculator
+import com.kioschool.kioschoolapi.domain.festival.service.FestivalFinder
 import com.kioschool.kioschoolapi.domain.festival.service.WorkspaceOperatingDayService
-import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
-import com.kioschool.kioschoolapi.domain.statistics.entity.DailyOrderStatistic
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.global.common.util.BusinessDay
@@ -19,20 +17,11 @@ class FestivalFacade(
     private val workspaceService: WorkspaceService,
     private val workspaceOperatingDayService: WorkspaceOperatingDayService,
     private val dailyOrderStatisticRepository: DailyOrderStatisticRepository,
-    private val orderRepository: OrderRepository
+    private val festivalFinder: FestivalFinder
 ) {
     fun getFestivals(username: String, workspaceId: Long): FestivalsDto {
         workspaceService.checkAccessible(username, workspaceId)
-        return FestivalsDto(
-            FestivalCalculator.calculate(
-                plannedDates = workspaceOperatingDayService.getDates(workspaceId),
-                orderTimes = orderRepository.findValidOrderTimes(workspaceId),
-                hiddenDates = dailyOrderStatisticRepository
-                    .findManuallyExcludedDates(workspaceId, DailyOrderStatistic.MIN_ORDERS_FOR_CALENDAR)
-                    .toSet(),
-                now = LocalDateTime.now()
-            )
-        )
+        return FestivalsDto(festivalFinder.find(workspaceId, LocalDateTime.now()))
     }
 
     fun getOperatingDays(username: String, workspaceId: Long): OperatingDaysDto {

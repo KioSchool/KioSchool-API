@@ -146,6 +146,12 @@ inquiry:
     resolved-days: 90
 
 kioschool:
+  festival-pass:
+    account:
+      bank-name: ${KIO_FESTIVAL_PASS_BANK_NAME:}
+      bank-code: ${KIO_FESTIVAL_PASS_BANK_CODE:}
+      account-number: ${KIO_FESTIVAL_PASS_ACCOUNT_NUMBER:}
+      account-holder: ${KIO_FESTIVAL_PASS_ACCOUNT_HOLDER:}
   insight:
     threshold-percentile: 80
     cohort:
