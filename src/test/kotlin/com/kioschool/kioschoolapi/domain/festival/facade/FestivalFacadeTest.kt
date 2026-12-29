@@ -62,6 +62,20 @@ class FestivalFacadeTest : DescribeSpec({
         }
     }
 
+    describe("getOperatingDays 접근 권한") {
+        it("접근할 수 없는 주점이면 날짜를 읽지 않는다") {
+            every { workspaceService.checkAccessible("admin", 1L) } throws
+                CustomException(ErrorCode.WORKSPACE_INACCESSIBLE)
+
+            shouldThrow<CustomException> { sut.getOperatingDays("admin", 1L) }
+
+            verify(exactly = 0) { workspaceOperatingDayService.getDates(any()) }
+            verify(exactly = 0) {
+                dailyOrderStatisticRepository.findAllByWorkspaceIdAndTotalOrdersGreaterThan(any(), any())
+            }
+        }
+    }
+
     describe("updateOperatingDays") {
         it("저장하면 바뀐 목록을 돌려준다") {
             val workspace = SampleEntity.workspaceWithId(1L)

@@ -23,9 +23,10 @@ class WorkspaceOperatingDayService(
         val saved = workspaceOperatingDayRepository.findAllByWorkspaceIdOrderByOperatingDate(workspace.id)
         val startedRuns = saved.map { it.operatingDate }.toConsecutiveRuns()
             .filter { it.first() <= today }
-        validate(dates, startedRuns, today)
-
         val startedDates = startedRuns.flatten().toSet()
+        // 이미 저장된 시작한 날은 다시 보내도 바뀌는 것이 없어 검사하지 않는다
+        validate(dates.filterNot { it in startedDates }, startedRuns, today)
+
         val sentDates = dates.toSet()
         val savedDates = saved.map { it.operatingDate }.toSet()
 

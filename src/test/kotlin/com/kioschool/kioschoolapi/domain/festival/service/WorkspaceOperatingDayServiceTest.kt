@@ -107,10 +107,31 @@ class WorkspaceOperatingDayServiceTest : DescribeSpec({
             inserted shouldBe emptyList()
         }
 
-        it("시작한 축제의 날을 보내면 막는다") {
+        it("이미 저장된 시작한 날은 보내도 그대로 둔다") {
             saved(day(5, 20), day(5, 21), day(5, 22))
 
-            shouldFail(ErrorCode.FESTIVAL_ALREADY_STARTED, day(5, 22))
+            replace(day(5, 22))
+
+            verify(exactly = 0) { repository.deleteAllInBatch(any<Iterable<WorkspaceOperatingDay>>()) }
+            verify(exactly = 0) { repository.saveAll(any<Iterable<WorkspaceOperatingDay>>()) }
+        }
+
+        it("시작한 축제와 새 축제를 같이 보내면 새 날만 저장한다") {
+            saved(day(5, 20), day(5, 21), day(5, 22))
+
+            replace(day(5, 20), day(5, 21), day(5, 22), day(6, 1))
+
+            inserted shouldBe listOf(day(6, 1))
+            deleted shouldBe emptyList()
+        }
+
+        it("오늘 시작한 축제도 못 바꾼다") {
+            saved(day(5, 21), day(5, 22))
+
+            replace()
+
+            deleted shouldBe emptyList()
+            shouldFail(ErrorCode.FESTIVAL_ALREADY_STARTED, day(5, 23))
         }
 
         it("시작한 축제에 맞닿으면 막는다") {
