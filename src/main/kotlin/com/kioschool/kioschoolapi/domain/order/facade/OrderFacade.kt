@@ -81,14 +81,15 @@ class OrderFacade(
                 totalPrice = product.price * it.quantity,
                 discountPrice = product.discountPrice
             ).apply {
-                // 세트는 그 시점 구성품을 복사한다. 연결 상품은 복사하지 않는다.
+                // 세트는 그 시점 구성품을 복사한다. 연결 상품은 id만 남긴다(세트로 나간 메뉴를 세기 위함).
                 product.components.sortedBy { component -> component.displayOrder }.forEach { component ->
                     components.add(
                         OrderProductComponent(
                             orderProduct = this,
                             name = component.name,
                             quantityPerSet = component.quantity,
-                            displayOrder = component.displayOrder
+                            displayOrder = component.displayOrder,
+                            productId = component.conditionProduct?.id
                         )
                     )
                 }

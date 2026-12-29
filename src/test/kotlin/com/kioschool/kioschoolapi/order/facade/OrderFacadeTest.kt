@@ -151,6 +151,33 @@ class OrderFacadeTest : DescribeSpec({
             saved.captured.totalPrice shouldBe 51000
         }
 
+        it("세트 구성품에 연결 상품 id를 남기고, 연결 상품이 없으면 null이다") {
+            val workspaceId = 1L
+            val set = SampleEntity.newSetProduct(20, listOf(SampleEntity.newProduct(10), null))
+            val saved = slot<Order>()
+
+            every { workspaceService.getWorkspace(workspaceId) } returns SampleEntity.workspace
+            every {
+                workspaceService.getWorkspaceTableByHash(SampleEntity.workspace, "dummy_hash")
+            } returns SampleEntity.workspaceTable.apply { orderSession = SampleEntity.orderSession }
+            every { orderService.getOrderNumber(workspaceId) } returns 1
+            every { orderService.saveOrder(any<Order>()) } answers { it.invocation.args[0] as Order }
+            every { productService.validateProducts(workspaceId, any()) } just Runs
+            every { productService.getAllProductsByCondition(workspaceId) } returns listOf(set)
+            every {
+                orderService.saveOrderAndSendWebsocketMessage(capture(saved), WebsocketType.CREATED)
+            } answers { firstArg() }
+
+            sut.createOrder(
+                workspaceId,
+                "dummy_hash",
+                "customer",
+                listOf(OrderProductRequestBody(20L, 1))
+            )
+
+            saved.captured.orderProducts[0].components.map { it.productId } shouldBe listOf(10L, null)
+        }
+
         it("should add only exists products to order products") {
             val workspaceId = 1L
             val tableNumber = 1
