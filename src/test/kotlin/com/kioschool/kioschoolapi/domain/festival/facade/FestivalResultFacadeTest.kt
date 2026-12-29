@@ -12,6 +12,7 @@ import com.kioschool.kioschoolapi.domain.festival.dto.UpdateSettlementRequestBod
 import com.kioschool.kioschoolapi.domain.festival.entity.FestivalSettlement
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalFinder
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalSettlementService
+import com.kioschool.kioschoolapi.domain.festivalpass.facade.FestivalPassGate
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
 import com.kioschool.kioschoolapi.domain.user.service.UserService
@@ -37,7 +38,7 @@ class FestivalResultFacadeTest : DescribeSpec({
     val festivalFinder = mockk<FestivalFinder>()
     val orderRepository = mockk<OrderRepository>()
     val sut = FestivalResultFacade(
-        userService, workspaceService, festivalPassService, benchmarkService,
+        FestivalPassGate(userService, workspaceService, festivalPassService), benchmarkService,
         settlementService, festivalFinder, orderRepository
     )
 

@@ -1,5 +1,6 @@
 package com.kioschool.kioschoolapi.domain.salesrecord.facade
 
+import com.kioschool.kioschoolapi.domain.festivalpass.facade.FestivalPassGate
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.HalfHourlyMenuSalesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSalesDto
@@ -23,7 +24,7 @@ class SalesRecordFacadeTest : DescribeSpec({
     val workspaceService = mockk<WorkspaceService>()
     val festivalPassService = mockk<FestivalPassService>()
     val salesRecordService = mockk<SalesRecordService>()
-    val sut = SalesRecordFacade(userService, workspaceService, festivalPassService, salesRecordService)
+    val sut = SalesRecordFacade(workspaceService, FestivalPassGate(userService, workspaceService, festivalPassService), salesRecordService)
 
     val date = LocalDate.of(2027, 5, 20)
     val user = SampleEntity.user

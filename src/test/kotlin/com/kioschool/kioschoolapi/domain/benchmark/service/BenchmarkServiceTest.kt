@@ -101,6 +101,15 @@ class BenchmarkServiceTest : DescribeSpec({
         }
     }
 
+    describe("getAllTime") {
+        it("지금 시즌까지 모든 날을 준다") {
+            val group = sut.getAllTime(workspace)
+
+            group.code shouldBe BenchmarkGroupCode.ALL_TIME
+            group.days.map { it.date }.toSet() shouldBe setOf(lastFall, festivalDay)
+        }
+    }
+
     describe("getSimilarTables") {
         it("그 날짜의 직전 두 시즌에서 테이블 수가 비슷한 주점을 고른다") {
             val group = sut.getSimilarTables(workspace, festivalDay.plusDays(1))
