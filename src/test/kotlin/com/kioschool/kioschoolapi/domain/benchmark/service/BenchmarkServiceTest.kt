@@ -4,11 +4,16 @@ import com.kioschool.kioschoolapi.domain.benchmark.benchmarkDay
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkDay
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkGroupDto
 import com.kioschool.kioschoolapi.domain.benchmark.enums.BenchmarkGroupCode
+import com.kioschool.kioschoolapi.domain.benchmark.enums.BenchmarkMetric
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
 import com.kioschool.kioschoolapi.domain.workspace.dto.common.WorkspaceTableCount
 import com.kioschool.kioschoolapi.domain.workspace.repository.WorkspaceTableRepository
 import com.kioschool.kioschoolapi.factory.SampleEntity
 import com.kioschool.kioschoolapi.global.common.enums.UnavailableReason
+import com.kioschool.kioschoolapi.global.common.util.BusinessPeriod
+import com.kioschool.kioschoolapi.global.error.ErrorCode
+import com.kioschool.kioschoolapi.global.error.exception.CustomException
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
@@ -98,6 +103,76 @@ class BenchmarkServiceTest : DescribeSpec({
 
             similar.group shouldBe BenchmarkGroupCode.SIMILAR_TABLES
             similar.workspaceCount shouldBe 12
+        }
+    }
+
+    describe("compare") {
+        val metrics = listOf(BenchmarkMetric.REVENUE_PER_USED_TABLE)
+        val oneDay = BusinessPeriod(festivalDay, festivalDay)
+
+        fun compare(period: BusinessPeriod = oneDay, now: LocalDateTime = nextNoon) =
+            sut.compare(workspace, period, metrics, now).metrics.single()
+
+        it("하루를 물으면 같은 날 영업한 주점과 역대 주점 둘 다와 비교한다") {
+            givenDays(opened(others, festivalDay) + opened(others, lastFall) + opened(listOf(1), festivalDay))
+
+            compare().run {
+                value shouldBe 160_000L
+                groups.map { it.group to it.workspaceCount } shouldBe
+                    listOf(BenchmarkGroupCode.SAME_DAY to 13, BenchmarkGroupCode.ALL_TIME to 13)
+            }
+        }
+
+        it("여러 날을 물으면 그 기간의 우리 기록을 역대 주점하고만 비교한다") {
+            givenDays(
+                opened(others, festivalDay) + opened(listOf(1), lastFall) +
+                    benchmarkDay(1, festivalDay, totalRevenue = 1_000_000) +
+                    benchmarkDay(1, festivalDay.plusDays(1), totalRevenue = 2_000_000)
+            )
+
+            compare(BusinessPeriod(festivalDay, festivalDay.plusDays(1)), nextNoon.plusDays(1)).run {
+                value shouldBe 150_000L
+                groups.map { it.group } shouldBe listOf(BenchmarkGroupCode.ALL_TIME)
+            }
+        }
+
+        it("아직 안 끝난 날은 비교하지 않는다") {
+            givenDays(opened(others, festivalDay) + opened(listOf(1), festivalDay))
+
+            compare(now = LocalDateTime.of(2027, 5, 21, 9, 9)).run {
+                value shouldBe null
+                unavailableReason shouldBe UnavailableReason.DAY_NOT_CLOSED
+                groups.map { it.unavailableReason }.distinct() shouldBe listOf(UnavailableReason.DAY_NOT_CLOSED)
+            }
+        }
+
+        it("축제 중에 기간으로 물으면 끝난 날까지만 센다") {
+            givenDays(
+                opened(others, festivalDay) + benchmarkDay(1, festivalDay, totalRevenue = 1_000_000) +
+                    benchmarkDay(1, festivalDay.plusDays(1), totalRevenue = 2_000_000)
+            )
+
+            compare(BusinessPeriod(festivalDay, festivalDay.plusDays(2)), LocalDateTime.of(2027, 5, 22, 9, 5))
+                .value shouldBe 100_000L
+        }
+
+        it("우리 기록이 비교에 넣을 만큼 안 되면 까닭을 준다") {
+            compare().run {
+                value shouldBe null
+                unavailableReason shouldBe UnavailableReason.NOT_ENOUGH_RECORDS
+                groups.map { it.group } shouldBe listOf(BenchmarkGroupCode.SAME_DAY, BenchmarkGroupCode.ALL_TIME)
+            }
+        }
+
+        it("첫날보다 는 주문은 하루만 물을 수 있다") {
+            shouldThrow<CustomException> {
+                sut.compare(
+                    workspace,
+                    BusinessPeriod(festivalDay, festivalDay.plusDays(1)),
+                    listOf(BenchmarkMetric.ORDER_CHANGE_FROM_FIRST_DAY),
+                    nextNoon
+                )
+            }.errorCode shouldBe ErrorCode.INVALID_INPUT
         }
     }
 

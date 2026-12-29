@@ -121,7 +121,9 @@ class BenchmarkDayRepositoryTest : DescribeSpec({
             excludedFromCalendar = excludedFromCalendar,
             usedTableCount = usedTableCount,
             firstOrderAt = firstOrderAt,
-            lastOrderAt = lastOrderAt
+            lastOrderAt = lastOrderAt,
+            stayMinutesMedian = 63,
+            servingMinutesMedian = 7
         )
     )
 
@@ -140,7 +142,9 @@ class BenchmarkDayRepositoryTest : DescribeSpec({
                         totalOrders = 15,
                         totalRevenue = 300_000,
                         firstOrderAt = date.atTime(18, 46),
-                        lastOrderAt = date.atTime(23, 35)
+                        lastOrderAt = date.atTime(23, 35),
+                        stayMinutes = 63,
+                        servingMinutes = 7
                     )
                 )
         }

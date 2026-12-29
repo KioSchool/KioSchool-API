@@ -1,7 +1,10 @@
 package com.kioschool.kioschoolapi.domain.benchmark.controller
 
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkAvailabilityDto
+import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkMetricsDto
+import com.kioschool.kioschoolapi.domain.benchmark.enums.BenchmarkMetric
 import com.kioschool.kioschoolapi.domain.benchmark.facade.BenchmarkFacade
+import com.kioschool.kioschoolapi.global.common.util.BusinessPeriod
 import com.kioschool.kioschoolapi.global.security.annotation.AdminUsername
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -30,4 +33,21 @@ class AdminBenchmarkController(
         @RequestParam workspaceId: Long,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate?
     ): BenchmarkAvailabilityDto = benchmarkFacade.getAvailability(username, workspaceId, date)
+
+    @Operation(
+        summary = "다른 주점과 비교",
+        description = "축제 패스가 필요합니다. 기간의 우리 값을 지표마다 역대 주점과 비교하고, 하루를 물으면 같은 날 영업한 주점과도 비교합니다. " +
+            "등수는 REVENUE_PER_USED_TABLE과 AVERAGE_ORDER_AMOUNT만 줍니다. ORDER_CHANGE_FROM_FIRST_DAY는 하루만 물을 수 있습니다. " +
+            "10곳이 안 되면 주점 수와 등수만 주고 NOT_ENOUGH_PEERS입니다. " +
+            "하루 15건이 안 되는 날은 세지 않고, 셀 날이 없으면 NOT_ENOUGH_RECORDS, 아직 끝나지 않은 날이면 DAY_NOT_CLOSED입니다."
+    )
+    @GetMapping
+    fun compare(
+        @AdminUsername username: String,
+        @RequestParam workspaceId: Long,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) endDate: LocalDate,
+        @RequestParam metrics: List<BenchmarkMetric>
+    ): BenchmarkMetricsDto =
+        benchmarkFacade.compare(username, workspaceId, BusinessPeriod(startDate, endDate), metrics)
 }
