@@ -117,6 +117,11 @@ class FestivalPassRequestService(
         publishMail(FestivalPassMailType.REFUNDED, request)
     }
 
+    /** 재알림을 보낼 차례를 잡는다. 잡은 쪽만 true를 받는다. */
+    @Transactional
+    fun claimReminder(requestId: Long, now: LocalDateTime): Boolean =
+        requestRepository.markReminded(requestId, now) == 1
+
     /** 입금 요청 없이 패스만 만들고 패스 ID를 준다. */
     @Transactional
     fun issueFree(

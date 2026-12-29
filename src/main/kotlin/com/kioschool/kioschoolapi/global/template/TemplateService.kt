@@ -1,5 +1,7 @@
 package com.kioschool.kioschoolapi.global.template
 
+import com.kioschool.kioschoolapi.domain.festivalpass.event.FestivalPassMailEvent
+import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassMailCopy
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.thymeleaf.context.Context
@@ -55,5 +57,18 @@ class TemplateService(
         }
 
         return templateEngine.process("inquiryReplyEmail", context)
+    }
+
+    fun getFestivalPassEmailTemplate(event: FestivalPassMailEvent): String {
+        val copy = FestivalPassMailCopy.of(event)
+        val context = Context().apply {
+            setVariable("heading", copy.heading)
+            setVariable("body", copy.body)
+            setVariable("rows", copy.rows)
+            setVariable("buttonLabel", copy.buttonLabel)
+            setVariable("buttonUrl", "$baseUrl/admin/workspace/${event.workspaceId}/festival-pass")
+        }
+
+        return templateEngine.process("festivalPassEmail", context)
     }
 }

@@ -1,5 +1,6 @@
 package com.kioschool.kioschoolapi.global.discord.service
 
+import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassRequest
 import com.kioschool.kioschoolapi.domain.inquiry.entity.Inquiry
 import com.kioschool.kioschoolapi.domain.user.entity.User
 import com.kioschool.kioschoolapi.domain.workspace.entity.Workspace
@@ -8,6 +9,8 @@ import com.kioschool.kioschoolapi.global.discord.dto.DiscordWebhookRequest
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Service
 class DiscordService(
@@ -132,7 +135,34 @@ class DiscordService(
         send(message)
     }
 
+    fun sendFestivalPassRequested(request: FestivalPassRequest, renamed: Boolean) {
+        val title = if (renamed) "축제 패스 입금한 이름을 다시 적었어요" else "축제 패스 입금 확인"
+        sendFestivalPass(title, request)
+    }
+
+    fun sendFestivalPassReminder(request: FestivalPassRequest) {
+        sendFestivalPass("축제 패스 40분 넘게 기다리고 있어요", request)
+    }
+
+    // 다시 적은 입금자 이름은 탈퇴해도 디스코드에서 지울 수 없어 넣지 않는다
+    private fun sendFestivalPass(title: String, request: FestivalPassRequest) {
+        val amount = "%,d원".format(Locale.KOREA, request.amount)
+        val message =
+            """## [$title]
+            |${request.workspaceName} (ID ${request.workspaceId})
+            |보내는 사람 ${request.depositorName} · $amount
+            |운영진 ${request.user.name} · ${request.requestedAt.format(TIME_FORMAT)}에 요청
+            |확인하러 가기: $baseUrl/super-admin/festival-pass
+            """.trimMargin()
+
+        send(message)
+    }
+
     private fun send(message: String) {
         discordApi.executeWebhook(webhookUrl, DiscordWebhookRequest(message)).execute()
+    }
+
+    companion object {
+        private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
     }
 }

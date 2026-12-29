@@ -5,9 +5,11 @@ import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestS
 import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 
 @Repository
 interface FestivalPassRequestRepository : JpaRepository<FestivalPassRequest, Long> {
@@ -43,6 +45,22 @@ interface FestivalPassRequestRepository : JpaRepository<FestivalPassRequest, Lon
 
     @Query("select r from FestivalPassRequest r join fetch r.user where r.season.id = :seasonId")
     fun findAllBySeasonIdWithUser(@Param("seasonId") seasonId: Long): List<FestivalPassRequest>
+
+    /** 아직 재알림을 보내지 않은 확인 중 요청. 요청 밖에서 쓰므로 user를 같이 읽는다. */
+    @Query(
+        "select r from FestivalPassRequest r join fetch r.user " +
+            "where r.status = com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestStatus.REQUESTED " +
+            "and r.remindedAt is null and r.lastSubmittedAt <= :submittedBefore"
+    )
+    fun findAllNotReminded(@Param("submittedBefore") submittedBefore: LocalDateTime): List<FestivalPassRequest>
+
+    @Modifying
+    @Query(
+        "update FestivalPassRequest r set r.remindedAt = :now where r.id = :id " +
+            "and r.status = com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestStatus.REQUESTED " +
+            "and r.remindedAt is null"
+    )
+    fun markReminded(@Param("id") id: Long, @Param("now") now: LocalDateTime): Int
 
     fun findFirstByUserIdAndSeasonIdAndStatusIn(
         userId: Long,
