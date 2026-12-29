@@ -21,19 +21,29 @@ class BenchmarkService(
 ) {
     /** 비교할 주점이 묶음마다 몇 곳인지. 날짜가 없으면 같은 날 영업한 주점은 뺀다. */
     fun getAvailability(workspace: Workspace, date: LocalDate?, now: LocalDateTime): BenchmarkAvailabilityDto {
-        val target = BenchmarkTarget(workspace.id, workspace.owner.id, workspace.tableCount)
-        val days = dailyOrderStatisticRepository.findBenchmarkDays(MIN_ORDERS_PER_DAY)
-        val madeTableCounts = workspaceTableRepository.countByEachWorkspace()
-            .associate { it.workspaceId to it.tableCount.toInt() }
+        val target = targetOf(workspace)
+        val days = findDays()
 
         return BenchmarkAvailabilityDto(
             listOfNotNull(
                 date?.let { sameDay(days, target, it, now) },
-                toDto(BenchmarkGrouping.similarTables(days, target, madeTableCounts, BusinessDay.of(now))),
+                toDto(BenchmarkGrouping.similarTables(days, target, findMadeTableCounts(), BusinessDay.of(now))),
                 toDto(BenchmarkGrouping.allTime(days, target))
             )
         )
     }
+
+    /** 그 날짜가 든 시즌의 직전 두 시즌에 영업했고 테이블 수가 비슷한 주점. */
+    fun getSimilarTables(workspace: Workspace, date: LocalDate): BenchmarkGroup =
+        BenchmarkGrouping.similarTables(findDays(), targetOf(workspace), findMadeTableCounts(), date)
+
+    private fun targetOf(workspace: Workspace) =
+        BenchmarkTarget(workspace.id, workspace.owner.id, workspace.tableCount)
+
+    private fun findDays(): List<BenchmarkDay> = dailyOrderStatisticRepository.findBenchmarkDays(MIN_ORDERS_PER_DAY)
+
+    private fun findMadeTableCounts(): Map<Long, Int> =
+        workspaceTableRepository.countByEachWorkspace().associate { it.workspaceId to it.tableCount.toInt() }
 
     private fun sameDay(
         days: List<BenchmarkDay>,

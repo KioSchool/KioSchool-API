@@ -101,6 +101,8 @@ class BenchmarkDayRepositoryTest : DescribeSpec({
         totalOrders: Int = 15,
         totalRevenue: Long = 300_000,
         usedTableCount: Int? = 12,
+        firstOrderAt: LocalDateTime? = date.atTime(18, 46),
+        lastOrderAt: LocalDateTime? = date.atTime(23, 35),
         excludedFromCalendar: Boolean = false
     ) = persist(
         DailyOrderStatistic(
@@ -117,7 +119,9 @@ class BenchmarkDayRepositoryTest : DescribeSpec({
             salesByHour = emptyList(),
             popularProducts = PopularProducts(emptyList(), emptyList(), emptyList()),
             excludedFromCalendar = excludedFromCalendar,
-            usedTableCount = usedTableCount
+            usedTableCount = usedTableCount,
+            firstOrderAt = firstOrderAt,
+            lastOrderAt = lastOrderAt
         )
     )
 
@@ -127,7 +131,17 @@ class BenchmarkDayRepositoryTest : DescribeSpec({
             newDay(workspace)
 
             statisticRepository.findBenchmarkDays(15) shouldBe
-                listOf(BenchmarkDay(workspace.id, workspace.owner.id, date, 12))
+                listOf(
+                    BenchmarkDay(
+                        workspaceId = workspace.id,
+                        ownerId = workspace.owner.id,
+                        date = date,
+                        usedTableCount = 12,
+                        totalOrders = 15,
+                        firstOrderAt = date.atTime(18, 46),
+                        lastOrderAt = date.atTime(23, 35)
+                    )
+                )
         }
 
         it("주문이 14건이면 뺀다") {
@@ -150,6 +164,13 @@ class BenchmarkDayRepositoryTest : DescribeSpec({
 
         it("쓴 테이블 수가 비어 있으면 뺀다") {
             newDay(newWorkspace(), usedTableCount = null)
+
+            statisticRepository.findBenchmarkDays(15).shouldBeEmpty()
+        }
+
+        it("첫 주문이나 마지막 주문 시각이 비어 있으면 뺀다") {
+            newDay(newWorkspace(), firstOrderAt = null)
+            newDay(newWorkspace(), lastOrderAt = null)
 
             statisticRepository.findBenchmarkDays(15).shouldBeEmpty()
         }

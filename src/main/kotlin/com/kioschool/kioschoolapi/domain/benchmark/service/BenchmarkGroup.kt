@@ -16,6 +16,10 @@ data class BenchmarkGroup(
     val workspaceCount: Int = days.distinctBy { it.workspaceId }.size
     val hasEnoughWorkspaces: Boolean = workspaceCount >= MIN_WORKSPACES
 
+    /** 중앙값과 백분위를 계산할 때 쓰는, 우리를 뺀 주점마다의 하루하루. */
+    fun daysByOtherWorkspace(workspaceId: Long): List<List<BenchmarkDay>> =
+        days.filter { it.workspaceId != workspaceId }.groupBy { it.workspaceId }.values.toList()
+
     companion object {
         private const val MIN_WORKSPACES = 10
     }
