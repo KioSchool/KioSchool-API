@@ -1,9 +1,12 @@
 package com.kioschool.kioschoolapi.domain.festivalpass.service
 
 import com.kioschool.kioschoolapi.domain.festival.dto.FestivalPhase
+import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPass
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassRequest
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassSeason
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestStatus
+import com.kioschool.kioschoolapi.domain.festivalpass.event.FestivalPassMailEvent
+import com.kioschool.kioschoolapi.domain.festivalpass.event.FestivalPassMailType
 import com.kioschool.kioschoolapi.domain.festivalpass.event.FestivalPassRequestSubmittedEvent
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRequestRepository
@@ -224,6 +227,249 @@ class FestivalPassRequestServiceTest : DescribeSpec({
             found.status shouldBe FestivalPassRequestStatus.ISSUED
             found.reportedDepositorName shouldBe null
             verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
+        }
+    }
+
+    fun found(status: FestivalPassRequestStatus) = request(status).also {
+        every { requestRepository.findByIdForUpdate(77L) } returns it
+    }
+
+    fun savePass(): CapturingSlot<FestivalPass> {
+        val saved = slot<FestivalPass>()
+        every { passRepository.saveAndFlush(capture(saved)) } answers { saved.captured.apply { setId(91L) } }
+        return saved
+    }
+
+    fun pass(request: FestivalPassRequest?) = FestivalPass(
+        user = user,
+        season = season,
+        request = request,
+        workspaceId = 208L,
+        workspaceName = "컴공 주점 208",
+        issuedAt = now.minusDays(1),
+        issuedBy = "이키오"
+    ).apply { setId(91L) }
+
+    fun mail(type: FestivalPassMailType, workspaceId: Long, amount: Int, depositorName: String?) =
+        FestivalPassMailEvent(type, 31L, workspaceId, amount, depositorName, LocalDate.of(2027, 6, 30))
+
+    describe("issue") {
+        it("발급하면 요청을 닫고 패스를 만든다") {
+            val found = found(FestivalPassRequestStatus.REQUESTED)
+            val saved = savePass()
+
+            sut.issue(77L, "김하늘", "박운영", now)
+
+            found.status shouldBe FestivalPassRequestStatus.ISSUED
+            found.bankDepositorName shouldBe "김하늘"
+            found.handledAt shouldBe now
+            found.handledBy shouldBe "박운영"
+            found.handledReason shouldBe null
+            with(saved.captured) {
+                this.user shouldBe user
+                this.season shouldBe season
+                this.request shouldBe found
+                workspaceId shouldBe 207L
+                workspaceName shouldBe "컴공 주점 207"
+                issuedAt shouldBe now
+                issuedBy shouldBe "박운영"
+                issuedReason shouldBe null
+            }
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(mail(FestivalPassMailType.ISSUED, 207L, 4500, "K207"))
+            }
+        }
+
+        it("입금 없음 상태에서는 바로 발급하지 못한다") {
+            val found = found(FestivalPassRequestStatus.DEPOSIT_NOT_FOUND)
+
+            shouldThrow<CustomException> { sut.issue(77L, "김하늘", "박운영", now) }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUEST_ALREADY_HANDLED
+
+            found.status shouldBe FestivalPassRequestStatus.DEPOSIT_NOT_FOUND
+            found.bankDepositorName shouldBe null
+            verify(exactly = 0) { passRepository.saveAndFlush(any()) }
+        }
+    }
+
+    describe("이미 처리한 요청") {
+        it("이미 발급된 요청은 다시 처리하지 않는다") {
+            val found = found(FestivalPassRequestStatus.ISSUED)
+
+            listOf<() -> Unit>(
+                { sut.issue(77L, "김하늘", "박운영", now) },
+                { sut.markDepositNotFound(77L, "박운영", now) },
+                { sut.refund(77L, "중복 입금", "박운영", now) },
+                { sut.reopen(77L, "박운영", now) }
+            ).forEach {
+                shouldThrow<CustomException> { it() }
+                    .errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUEST_ALREADY_HANDLED
+            }
+
+            found.status shouldBe FestivalPassRequestStatus.ISSUED
+            found.handledAt shouldBe null
+            verify(exactly = 0) { passRepository.saveAndFlush(any()) }
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
+        }
+
+        it("없는 요청이면 없다고 한다") {
+            every { requestRepository.findByIdForUpdate(78L) } returns null
+
+            shouldThrow<CustomException> { sut.issue(78L, "김하늘", "박운영", now) }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUEST_NOT_FOUND
+        }
+    }
+
+    describe("markDepositNotFound") {
+        it("입금 없음으로 두고 메일을 알린다") {
+            val found = found(FestivalPassRequestStatus.REQUESTED)
+
+            sut.markDepositNotFound(77L, "박운영", now)
+
+            found.status shouldBe FestivalPassRequestStatus.DEPOSIT_NOT_FOUND
+            found.handledAt shouldBe now
+            found.handledBy shouldBe "박운영"
+            found.handledReason shouldBe null
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(mail(FestivalPassMailType.DEPOSIT_NOT_FOUND, 207L, 4500, "K207"))
+            }
+        }
+    }
+
+    describe("reopen") {
+        it("다시 확인하면 운영진 화면이 확인 중으로 돌아간다") {
+            val found = found(FestivalPassRequestStatus.DEPOSIT_NOT_FOUND).apply { handledReason = "이전 이유" }
+
+            sut.reopen(77L, "박운영", now)
+
+            found.status shouldBe FestivalPassRequestStatus.REQUESTED
+            found.lastSubmittedAt shouldBe now
+            found.remindedAt shouldBe null
+            found.handledAt shouldBe now
+            found.handledBy shouldBe "박운영"
+            found.handledReason shouldBe null
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
+        }
+    }
+
+    describe("refund") {
+        listOf(FestivalPassRequestStatus.REQUESTED, FestivalPassRequestStatus.DEPOSIT_NOT_FOUND).forEach { status ->
+            it("$status 에서 환불로 닫을 수 있다") {
+                val found = found(status)
+
+                sut.refund(77L, "중복 입금", "박운영", now)
+
+                found.status shouldBe FestivalPassRequestStatus.REFUNDED
+                found.handledAt shouldBe now
+                found.handledBy shouldBe "박운영"
+                found.handledReason shouldBe "중복 입금"
+                verify(exactly = 1) {
+                    eventPublisher.publishEvent(mail(FestivalPassMailType.REFUNDED, 207L, 4500, "K207"))
+                }
+            }
+        }
+    }
+
+    describe("issueFree") {
+        fun issueFree() = sut.issueFree(user, workspace(208L), season, "행사 지원", "박운영", now)
+
+        it("무료 발급은 요청 없이 패스만 만든다") {
+            openRequest(null)
+            activePass(false)
+            val saved = savePass()
+
+            issueFree() shouldBe 91L
+
+            with(saved.captured) {
+                this.user shouldBe user
+                this.season shouldBe season
+                this.request shouldBe null
+                workspaceId shouldBe 208L
+                workspaceName shouldBe "컴공 주점 208"
+                issuedAt shouldBe now
+                issuedBy shouldBe "박운영"
+                issuedReason shouldBe "행사 지원"
+            }
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(mail(FestivalPassMailType.ISSUED_FREE, 208L, 0, null))
+            }
+        }
+
+        it("확인 중인 입금이 있으면 무료로 발급하지 않는다") {
+            openRequest(request(FestivalPassRequestStatus.REQUESTED))
+            activePass(false)
+
+            shouldThrow<CustomException> { issueFree() }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUEST_OPEN
+
+            verify(exactly = 0) { passRepository.saveAndFlush(any()) }
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
+        }
+
+        it("이미 패스가 있으면 발급하지 않는다") {
+            openRequest(null)
+            activePass(true)
+
+            shouldThrow<CustomException> { issueFree() }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_ALREADY_ACTIVE
+
+            verify(exactly = 0) { passRepository.saveAndFlush(any()) }
+        }
+    }
+
+    describe("revoke") {
+        it("돈 낸 패스를 취소하면 요청도 취소로 바뀐다") {
+            val found = found(FestivalPassRequestStatus.ISSUED)
+            val issued = pass(found)
+            every { passRepository.findByIdForUpdate(91L) } returns issued
+
+            sut.revoke(91L, "잘못 발급", "박운영", now)
+
+            issued.revokedAt shouldBe now
+            issued.revokedBy shouldBe "박운영"
+            issued.revokedReason shouldBe "잘못 발급"
+            found.status shouldBe FestivalPassRequestStatus.REVOKED
+            found.handledAt shouldBe now
+            found.handledBy shouldBe "박운영"
+            found.handledReason shouldBe "잘못 발급"
+            verifyOrder {
+                passRepository.findByIdForUpdate(91L)
+                requestRepository.findByIdForUpdate(77L)
+            }
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(mail(FestivalPassMailType.REVOKED, 208L, 4500, "K207"))
+            }
+        }
+
+        it("무료 패스를 취소하면 금액 없이 알린다") {
+            val issued = pass(null)
+            every { passRepository.findByIdForUpdate(91L) } returns issued
+
+            sut.revoke(91L, "잘못 발급", "박운영", now)
+
+            issued.revokedAt shouldBe now
+            verify(exactly = 0) { requestRepository.findByIdForUpdate(any()) }
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(mail(FestivalPassMailType.REVOKED, 208L, 0, null))
+            }
+        }
+
+        it("이미 취소한 패스는 다시 취소하지 않는다") {
+            val issued = pass(null).apply { revokedAt = now.minusHours(1) }
+            every { passRepository.findByIdForUpdate(91L) } returns issued
+
+            shouldThrow<CustomException> { sut.revoke(91L, "잘못 발급", "박운영", now) }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUEST_ALREADY_HANDLED
+
+            issued.revokedAt shouldBe now.minusHours(1)
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
+        }
+
+        it("없는 패스면 없다고 한다") {
+            every { passRepository.findByIdForUpdate(92L) } returns null
+
+            shouldThrow<CustomException> { sut.revoke(92L, "잘못 발급", "박운영", now) }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_NOT_FOUND
         }
     }
 })
