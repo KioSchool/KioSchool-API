@@ -1,10 +1,14 @@
 package com.kioschool.kioschoolapi.domain.salesrecord.controller
 
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.HalfHourlyMenuSalesDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuPairsDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSalesDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.ServingTimesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutSummaryDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutsDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.TableUsageDto
 import com.kioschool.kioschoolapi.domain.salesrecord.facade.SalesRecordFacade
+import com.kioschool.kioschoolapi.global.common.util.BusinessPeriod
 import com.kioschool.kioschoolapi.global.security.annotation.AdminUsername
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -71,4 +75,41 @@ class AdminSalesRecordController(
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate,
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) endDate: LocalDate
     ): SoldOutsDto = salesRecordFacade.getSoldOuts(username, workspaceId, startDate, endDate)
+
+    @Operation(
+        summary = "테이블 사용 조회",
+        description = "그 날짜 시즌의 축제 패스가 필요합니다. 30분마다 쓴 테이블 수와 손님이 몰린 시간, 머문 시간, 테이블이 모두 찬 시간을 반환합니다. " +
+            "몰린 시간은 쓴 테이블이 가장 많을 때의 75% 이상인 첫 칸부터 마지막 칸까지입니다. " +
+            "머문 시간은 사용 종료를 직접 누른 이용이 10팀 미만이면, 모두 찬 시간은 직접 누른 이용이 80%가 안 되면 SESSION_END_NOT_RECORDED입니다."
+    )
+    @GetMapping("/table-usage")
+    fun getTableUsage(
+        @AdminUsername username: String,
+        @RequestParam workspaceId: Long,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate
+    ): TableUsageDto = salesRecordFacade.getTableUsage(username, workspaceId, date)
+
+    @Operation(
+        summary = "음식이 나간 시간 조회",
+        description = "그 날짜 시즌의 축제 패스가 필요합니다. 주문하고 음식이 나갈 때까지 걸린 분을 하루와, 주문이 들어온 시간마다 가운데 값으로 반환합니다. " +
+            "1~90분 걸린 주문만 세고, 10건이 안 되면 NOT_ENOUGH_RECORDS입니다."
+    )
+    @GetMapping("/serving-times")
+    fun getServingTimes(
+        @AdminUsername username: String,
+        @RequestParam workspaceId: Long,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate
+    ): ServingTimesDto = salesRecordFacade.getServingTimes(username, workspaceId, date)
+
+    @Operation(
+        summary = "함께 주문한 메뉴 조회",
+        description = "그 기간 시즌의 축제 패스가 필요합니다. 한 주문에 함께 담긴 메뉴를 둘씩 세어 3건 이상인 것만 많은 순으로 반환합니다."
+    )
+    @GetMapping("/menu-pairs")
+    fun getMenuPairs(
+        @AdminUsername username: String,
+        @RequestParam workspaceId: Long,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) endDate: LocalDate
+    ): MenuPairsDto = salesRecordFacade.getMenuPairs(username, workspaceId, BusinessPeriod(startDate, endDate))
 }

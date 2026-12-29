@@ -5,19 +5,26 @@ import com.kioschool.kioschoolapi.domain.festival.dto.FestivalDayDto
 import com.kioschool.kioschoolapi.domain.order.entity.Order
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.HalfHourlyMenuSalesDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuPairsDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSalesDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.ServingTimesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutDayDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutSummaryDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutsDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.TableUsageDto
+import com.kioschool.kioschoolapi.domain.statistics.service.ServedTimeReader
+import com.kioschool.kioschoolapi.domain.workspace.entity.Workspace
 import com.kioschool.kioschoolapi.global.common.util.BusinessDay
 import com.kioschool.kioschoolapi.global.common.util.BusinessPeriod
 import org.springframework.stereotype.Service
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 @Service
 class SalesRecordService(
     private val orderRepository: OrderRepository,
-    private val changeLogRepository: ChangeLogRepository
+    private val changeLogRepository: ChangeLogRepository,
+    private val servedTimeReader: ServedTimeReader
 ) {
     fun getMenuSales(workspaceId: Long, period: BusinessPeriod): MenuSalesDto =
         MenuSalesCalculator.calculate(findOrders(workspaceId, period))
@@ -39,6 +46,24 @@ class SalesRecordService(
         val orders = findOrders(workspaceId, BusinessPeriod(date, date))
         return SoldOutCalculator.summarize(getSoldOutDay(workspaceId, date, orders), orders.size)
     }
+
+    fun getTableUsage(workspace: Workspace, date: LocalDate, now: LocalDateTime): TableUsageDto {
+        val tableCountLogs = changeLogRepository.findTableCountLogsSince(workspace.id, BusinessDay.startOf(date))
+        return TableUsageCalculator.calculate(
+            date,
+            findOrders(workspace.id, BusinessPeriod(date, date)),
+            TableCountHistory(tableCountLogs, workspace.tableCount),
+            now
+        )
+    }
+
+    fun getServingTimes(workspaceId: Long, date: LocalDate): ServingTimesDto {
+        val orders = findOrders(workspaceId, BusinessPeriod(date, date))
+        return ServingTimesCalculator.calculate(date, orders, servedTimeReader.findServedTimes(workspaceId, date, orders))
+    }
+
+    fun getMenuPairs(workspaceId: Long, period: BusinessPeriod): MenuPairsDto =
+        MenuPairsCalculator.calculate(findOrders(workspaceId, period))
 
     /** 준비할 개수의 바탕이 될 그날의 기록. 주문이 없으면 null. */
     fun getPrepBase(workspaceId: Long, day: FestivalDayDto): PrepBase? {

@@ -5,6 +5,8 @@ import com.kioschool.kioschoolapi.domain.changelog.entity.ChangeTargetType
 import com.kioschool.kioschoolapi.domain.changelog.repository.ChangeLogRepository
 import com.kioschool.kioschoolapi.domain.festival.dto.FestivalDayDto
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
+import com.kioschool.kioschoolapi.domain.statistics.service.ServedTimeReader
+import com.kioschool.kioschoolapi.factory.SampleEntity
 import com.kioschool.kioschoolapi.factory.SampleEntity.SalesItem
 import com.kioschool.kioschoolapi.factory.SampleEntity.newSalesOrder
 import com.kioschool.kioschoolapi.global.common.util.BusinessPeriod
@@ -19,7 +21,7 @@ import java.time.LocalDateTime
 class SalesRecordServiceTest : DescribeSpec({
     val orderRepository = mockk<OrderRepository>()
     val changeLogRepository = mockk<ChangeLogRepository>()
-    val sut = SalesRecordService(orderRepository, changeLogRepository)
+    val sut = SalesRecordService(orderRepository, changeLogRepository, ServedTimeReader(changeLogRepository))
 
     val day = LocalDate.of(2027, 5, 20)
     val nextDay = day.plusDays(1)
@@ -49,6 +51,18 @@ class SalesRecordServiceTest : DescribeSpec({
             days.map { it.date } shouldBe listOf(day, nextDay, day.plusDays(2))
             days.map { it.items.size } shouldBe listOf(1, 0, 0)
             days.first().items.single().ordersAfter shouldBe 2
+        }
+    }
+
+    describe("getTableUsage") {
+        it("그날이 시작한 뒤로 테이블 수를 바꾼 기록으로 그날의 테이블 수를 되돌려 본다") {
+            val workspace = SampleEntity.newWorkspace(1).apply { tableCount = 5 }
+            every { orderRepository.findValidOrders(1, day.atTime(9, 0), nextDay.atTime(9, 0)) } returns emptyList()
+            every { changeLogRepository.findTableCountLogsSince(1, day.atTime(9, 0)) } returns listOf(
+                ChangeLog(1, ChangeTargetType.WORKSPACE, 1, "table_count", "30", "5").apply { createdAt = nextDay.atTime(12, 0) }
+            )
+
+            sut.getTableUsage(workspace, day, nextDay.atTime(20, 0)).tableCount shouldBe 30
         }
     }
 

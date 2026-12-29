@@ -13,6 +13,7 @@ import com.kioschool.kioschoolapi.domain.statistics.dto.OrdersByHalfHour
 import com.kioschool.kioschoolapi.domain.statistics.dto.PreviousDayComparison
 import com.kioschool.kioschoolapi.domain.statistics.entity.DailyOrderStatistic
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
+import com.kioschool.kioschoolapi.domain.statistics.service.ServedTimeReader
 import com.kioschool.kioschoolapi.domain.statistics.service.StatisticsCalculator
 import com.kioschool.kioschoolapi.domain.workspace.entity.Workspace
 import com.kioschool.kioschoolapi.domain.workspace.repository.WorkspaceRepository
@@ -38,7 +39,7 @@ class StatisticsCalculatorTest : BehaviorSpec({
         orderSessionRepository,
         dailyOrderStatisticRepository,
         workspaceRepository,
-        changeLogRepository
+        ServedTimeReader(changeLogRepository)
     )
 
     every { changeLogRepository.findOrderServedLogs(any(), any(), any()) } returns emptyList()

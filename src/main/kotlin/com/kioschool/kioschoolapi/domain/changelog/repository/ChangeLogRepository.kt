@@ -38,4 +38,16 @@ interface ChangeLogRepository : JpaRepository<ChangeLog, Long> {
         @Param("start") start: LocalDateTime,
         @Param("end") end: LocalDateTime
     ): List<ChangeLog>
+
+    @Query(
+        "select c from ChangeLog c where c.workspaceId = :workspaceId " +
+            "and c.createdAt >= :start " +
+            "and c.targetType = com.kioschool.kioschoolapi.domain.changelog.entity.ChangeTargetType.WORKSPACE " +
+            "and c.field = 'table_count' " +
+            "order by c.createdAt, c.id"
+    )
+    fun findTableCountLogsSince(
+        @Param("workspaceId") workspaceId: Long,
+        @Param("start") start: LocalDateTime
+    ): List<ChangeLog>
 }

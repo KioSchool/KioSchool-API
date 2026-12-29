@@ -17,6 +17,7 @@ import com.kioschool.kioschoolapi.domain.statistics.dto.PopularProductItem
 import com.kioschool.kioschoolapi.domain.statistics.dto.PopularProducts
 import com.kioschool.kioschoolapi.domain.statistics.entity.DailyOrderStatistic
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
+import com.kioschool.kioschoolapi.domain.statistics.service.ServedTimeReader
 import com.kioschool.kioschoolapi.domain.statistics.service.StatisticsCalculator
 import com.kioschool.kioschoolapi.domain.user.entity.User
 import com.kioschool.kioschoolapi.domain.workspace.entity.Workspace
@@ -197,6 +198,7 @@ class MorningBatchIsolationTest : DescribeSpec({
 @Import(
     Scheduler::class,
     StatisticsCalculator::class,
+    ServedTimeReader::class,
     DailyInsightCardGenerationService::class,
     CohortResolver::class,
     InsightScoringService::class,
