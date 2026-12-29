@@ -42,10 +42,10 @@ interface FestivalRecapRepository : JpaRepository<FestivalRecap, Long> {
     )
     fun findByPosterIdForUpdate(@Param("workspaceId") workspaceId: Long, @Param("posterId") posterId: Long): FestivalRecap?
 
-    /** 할 일이 남았는데 아무도 잡고 있지 않은 것. */
+    /** 할 일이 남았는데 아무도 잡고 있지 않은 것. 잡은 채로 시간이 지난 것은 하다가 만 것이다. */
     @Query(
         "select r.id from FestivalRecap r " +
-            "where (r.status = com.kioschool.kioschoolapi.domain.recap.enums.RecapStatus.CREATING or r.retryRequested = true " +
+            "where (r.status = com.kioschool.kioschoolapi.domain.recap.enums.RecapStatus.CREATING or r.retryRequested = true or r.leasedUntil is not null " +
             "or exists (select p.id from FestivalRecapPoster p where p.recap = r and p.redrawing = true)) " +
             "and (r.leasedUntil is null or r.leasedUntil < :now) order by r.id"
     )

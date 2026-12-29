@@ -19,6 +19,7 @@ import com.kioschool.kioschoolapi.domain.recap.service.RecapService
 import com.kioschool.kioschoolapi.global.aws.S3Service
 import com.kioschool.kioschoolapi.global.common.util.BusinessDay
 import com.kioschool.kioschoolapi.global.discord.service.DiscordService
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Component
 import java.time.Duration
 import java.time.LocalDate
@@ -87,7 +88,12 @@ class RecapWorkerFacade(
 
     fun findMenuLabels(menus: List<RecapMenuKey>): List<MenuLabelDto> = menuLabelService.find(menus)
 
-    fun saveMenuLabels(labels: List<MenuLabelDto>) = menuLabelService.save(labels)
+    fun saveMenuLabels(labels: List<MenuLabelDto>) = try {
+        menuLabelService.save(labels)
+    } catch (e: DataIntegrityViolationException) {
+        // 여러 주점의 RECAP을 같이 만들어 같은 메뉴를 동시에 저장할 수 있다. 이제는 앞의 답이 보인다
+        menuLabelService.save(labels)
+    }
 
     fun addDrawings(count: Int) = DrawingCountDto(recapDrawingLimit.add(count, LocalDate.now()))
 

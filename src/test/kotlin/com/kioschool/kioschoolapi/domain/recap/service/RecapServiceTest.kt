@@ -157,6 +157,14 @@ class RecapServiceTest : DescribeSpec({
             reload(recap).posters.single().originalUrl shouldBe "https://s3/1.jpg"
         }
 
+        it("실패한 까닭이 길어도 앞부분만 남기고 나머지 기록을 받는다") {
+            val recap = newRecap()
+
+            sut.report(recap.id, report(status = RecapStatus.FAILED).copy(failureReason = "가".repeat(2_000)), now)
+
+            reload(recap).failureReason shouldBe "가".repeat(500)
+        }
+
         it("없는 RECAP이면 404다") {
             shouldThrow<CustomException> { sut.report(0, report(), now) }.errorCode shouldBe ErrorCode.RECAP_NOT_FOUND
         }
@@ -285,6 +293,20 @@ class RecapServiceTest : DescribeSpec({
 
             sut.report(recap.id, report(posters = listOf(PosterReport("부적", PosterStatus.READY, "https://s3/9.jpg"))), now)
             reload(recap).posters.single().originalUrl shouldBe "https://s3/9.jpg"
+        }
+
+        it("다시 돌리다가 프로그램이 꺼지면, 열려 있는 것도 10분 뒤에 다시 내준다") {
+            val recap = newRecap()
+            sut.report(recap.id, report(posters = listOf(PosterReport("부적", PosterStatus.EXCLUDED))), now)
+            reload(recap)
+            sut.retry(recap.id, now)
+            reload(recap)
+            sut.claim(emptyList(), now)
+            sut.report(recap.id, report(posters = listOf(PosterReport("부적", PosterStatus.CREATING)), finished = false), now)
+            reload(recap).retryRequested shouldBe false
+
+            sut.claim(emptyList(), now.plusMinutes(9)) shouldBe emptyList()
+            sut.claim(emptyList(), now.plusMinutes(11)).single().id shouldBe recap.id
         }
 
         it("만드는 중이거나 실패한 것이 없으면 거절한다") {

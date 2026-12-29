@@ -44,14 +44,14 @@ class FestivalRecap(
     @Column(columnDefinition = "TEXT")
     var progress: String? = null
 
-    /** 프로그램이 잡고 있는 동안에는 다른 곳에 내주지 않는다. 이때까지 소식이 없으면 꺼진 것으로 본다. */
+    /** 프로그램이 잡고 있는 동안에는 다른 곳에 내주지 않는다. 이때까지 소식이 없으면 꺼진 것으로 본다. 일을 마치면 null. */
     var leasedUntil: LocalDateTime? = null
 
     var retryRequested: Boolean = false
     var openedAt: LocalDateTime? = null
     var redrawCount: Int = 0
 
-    @Column(length = 500)
+    @Column(length = MAX_FAILURE_REASON_LENGTH)
     var failureReason: String? = null
 
     @OneToMany(mappedBy = "recap", cascade = [CascadeType.ALL], orphanRemoval = true)
@@ -65,6 +65,7 @@ class FestivalRecap(
     fun isLeased(now: LocalDateTime): Boolean = leasedUntil?.let { it >= now } ?: false
 
     companion object {
+        const val MAX_FAILURE_REASON_LENGTH = 500
         private const val MAX_REDRAWS = 2
     }
 }

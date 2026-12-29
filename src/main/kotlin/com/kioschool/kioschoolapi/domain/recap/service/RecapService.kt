@@ -92,7 +92,8 @@ class RecapService(
         recap.facts = body.facts ?: recap.facts
         recap.videoUrl = body.video?.url ?: recap.videoUrl
         recap.videoSeconds = body.video?.durationSeconds ?: recap.videoSeconds
-        recap.failureReason = body.failureReason
+        // 길다고 거절하면 그사이 그린 포스터의 기록까지 잃는다
+        recap.failureReason = body.failureReason?.take(FestivalRecap.MAX_FAILURE_REASON_LENGTH)
         body.posters.forEach { recap.apply(it) }
 
         // 한 번 연 것은 안 된 포스터를 다시 돌리는 중에도 계속 보여 준다

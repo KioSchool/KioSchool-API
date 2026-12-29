@@ -40,6 +40,8 @@ object LogMasking {
         "channelEtc",
         // 메일 수신 거부 링크의 토큰
         "token",
+        // 이 값을 아는 사람은 누구나 RECAP을 본다
+        "shareToken",
     )
 
     /** 로그 직렬화 전용 복사본. 원래 [base]와 HTTP 응답은 바뀌지 않는다. */

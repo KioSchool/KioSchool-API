@@ -3,6 +3,7 @@ package com.kioschool.kioschoolapi.domain.recap.facade
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
 import com.kioschool.kioschoolapi.domain.product.repository.ProductRepository
+import com.kioschool.kioschoolapi.domain.recap.dto.MenuLabelDto
 import com.kioschool.kioschoolapi.domain.recap.dto.RecapJobDto
 import com.kioschool.kioschoolapi.domain.recap.dto.RecapOrderDto
 import com.kioschool.kioschoolapi.domain.recap.dto.RecapOrderMenuDto
@@ -23,6 +24,7 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldMatch
 import io.mockk.*
+import org.springframework.dao.DataIntegrityViolationException
 import java.time.LocalDate
 
 class RecapWorkerFacadeTest : DescribeSpec({
@@ -30,9 +32,10 @@ class RecapWorkerFacadeTest : DescribeSpec({
     val orderRepository = mockk<OrderRepository>()
     val productRepository = mockk<ProductRepository>()
     val s3Service = mockk<S3Service>()
+    val menuLabelService = mockk<MenuLabelService>()
     val mapper = jacksonObjectMapper()
     val sut = RecapWorkerFacade(
-        recapService, mockk<MenuLabelService>(), mockk<RecapDrawingLimit>(), orderRepository, productRepository,
+        recapService, menuLabelService, mockk<RecapDrawingLimit>(), orderRepository, productRepository,
         s3Service, mockk<DiscordService>(), mapper
     )
     val date = LocalDate.of(2027, 5, 20)
@@ -71,6 +74,15 @@ class RecapWorkerFacadeTest : DescribeSpec({
             RecapOrderDto(date.atTime(18, 3), 12, 56, 3, listOf(RecapOrderMenuDto("파전", 2, 12_000, "오징어와 새우"))),
             RecapOrderDto(date.atTime(20, 0), null, null, 4, listOf(RecapOrderMenuDto("콜라", 1, 2_000, null)))
         )
+    }
+
+    it("같은 메뉴의 답을 둘이 처음으로 같이 저장하면, 늦은 쪽은 앞의 답에 더한다") {
+        val labels = listOf(MenuLabelDto("콜라", "", mapper.createObjectNode()))
+        every { menuLabelService.save(labels) } throws DataIntegrityViolationException("uk_menu_label") andThenJust Runs
+
+        sut.saveMenuLabels(labels)
+
+        verify(exactly = 2) { menuLabelService.save(labels) }
     }
 
     it("파일마다 추측할 수 없는 자리를 내준다") {

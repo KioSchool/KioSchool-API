@@ -63,7 +63,6 @@ data class RecapReportRequestBody(
     val video: RecapVideo? = null,
     @field:Valid
     val posters: List<PosterReport> = emptyList(),
-    @field:Size(max = 500)
     val failureReason: String? = null
 )
 
@@ -106,6 +105,12 @@ data class DrawingCountDto(val drawnToday: Long)
 data class CreateRecapFileRequestBody(val type: RecapFileType)
 
 /** uploadUrl에 contentType을 붙여 PUT으로 올린다. 30분 동안 쓸 수 있다. */
-data class RecapFileDto(val uploadUrl: String, val contentType: String, val url: String)
+data class RecapFileDto(
+    // 이 주소만 있으면 누구나 그 자리에 올릴 수 있다
+    @LogMasked
+    val uploadUrl: String,
+    val contentType: String,
+    val url: String
+)
 
 data class RecapAlertRequestBody(@field:NotBlank @field:Size(max = 1000) val message: String)
