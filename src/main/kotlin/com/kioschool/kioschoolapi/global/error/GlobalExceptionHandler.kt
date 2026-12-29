@@ -84,7 +84,7 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
                 reason = it.defaultMessage,
             )
         }
-        log.warn("Validation failed at {}: {}", path, errors.maskedForLog())
+        log.warn("Validation failed at {}: {}", path, errors.maskedForLog(ex.bindingResult.target))
         return ResponseEntity.status(ErrorCode.INVALID_INPUT.status)
             .body(ErrorResponse.of(ErrorCode.INVALID_INPUT, path, errors = errors))
     }
@@ -126,7 +126,10 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
     }
 
     // 응답에는 사용자가 보낸 값을 그대로 돌려주되, 로그에는 이메일·이름 같은 개인정보를 남기지 않는다
-    private fun List<FieldErrorDetail>.maskedForLog() = map { it.copy(value = LogMasking.maskValue(it.field, it.value)) }
+    private fun List<FieldErrorDetail>.maskedForLog(target: Any? = null) = map {
+        val hidden = target != null && LogMasking.isHidden(target, it.field)
+        it.copy(value = if (hidden) LogMasking.MASK else LogMasking.maskValue(it.field, it.value))
+    }
 
     private fun WebRequest.servletPath(): String =
         (this as? ServletWebRequest)?.request?.requestURI ?: ""

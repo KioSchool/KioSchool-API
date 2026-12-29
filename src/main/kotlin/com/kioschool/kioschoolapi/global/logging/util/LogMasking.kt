@@ -10,6 +10,8 @@ import com.fasterxml.jackson.databind.ser.BeanPropertyWriter
 import com.fasterxml.jackson.databind.ser.BeanSerializerModifier
 import com.fasterxml.jackson.databind.ser.std.StdSerializer
 import com.kioschool.kioschoolapi.global.logging.annotation.LogMasked
+import org.springframework.beans.BeanUtils
+import org.springframework.beans.BeanWrapperImpl
 
 /**
  * 서버 로그(GCP Logging, 국외)에 개인정보를 남기지 않도록 가린다. 처리방침은 서버 로그 항목을 "접속 IP, 요청 경로"로만 적고 있다.
@@ -53,6 +55,12 @@ object LogMasking {
             property in MASKED_PROPERTIES -> MASK
             else -> value
         }
+    }
+
+    /** 검증에 걸린 [path]의 값을 통째로 가려야 하는지. 목록과 객체는 안에 가릴 값이 들어 있을 수 있어 모두 가린다. */
+    fun isHidden(target: Any, path: String): Boolean {
+        val type = runCatching { BeanWrapperImpl(target).getPropertyTypeDescriptor(path) }.getOrNull() ?: return false
+        return type.hasAnnotation(LogMasked::class.java) || !BeanUtils.isSimpleValueType(type.type)
     }
 
     fun maskEmail(email: String): String {

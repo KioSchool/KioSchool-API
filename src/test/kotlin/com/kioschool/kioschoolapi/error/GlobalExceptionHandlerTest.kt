@@ -1,5 +1,11 @@
 package com.kioschool.kioschoolapi.error
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
+import com.kioschool.kioschoolapi.domain.festival.dto.SettlementItemDto
+import com.kioschool.kioschoolapi.domain.festival.dto.UpdateSettlementRequestBody
+import com.kioschool.kioschoolapi.domain.festival.enums.SettlementItemKind
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.GlobalExceptionHandler
 import com.kioschool.kioschoolapi.global.error.dto.ErrorResponse
@@ -8,14 +14,18 @@ import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import com.kioschool.kioschoolapi.global.logging.annotation.Masked
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.mockk.every
 import io.mockk.mockk
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.ConstraintViolation
 import jakarta.validation.ConstraintViolationException
 import jakarta.validation.Path
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.validation.BeanPropertyBindingResult
 import org.springframework.validation.BindingResult
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.context.request.ServletWebRequest
@@ -164,6 +174,38 @@ class GlobalExceptionHandlerTest : DescribeSpec({
             val body = response!!.body as ErrorResponse
             body.errors.first { it.field == "password" }.value shouldBe null
             body.errors.first { it.field == "name" }.value shouldBe ""
+        }
+    }
+
+    describe("검증 오류 로그") {
+        it("@LogMasked 값과 목록은 남기지 않고, 응답에는 그대로 돌려준다") {
+            val target = UpdateSettlementRequestBody(
+                version = 0, items = listOf(SettlementItemDto(SettlementItemKind.EXPENSE, "홍길동 식대", -1, 1)),
+                reserveAmount = -5, memberCount = 1, memo = "비밀 메모"
+            )
+            val bindingResult = BeanPropertyBindingResult(target, "body")
+            listOf("memo", "items", "items[0].name", "items[0].unitPrice", "reserveAmount").forEach {
+                bindingResult.rejectValue(it, "invalid", "틀림")
+            }
+            val ex = mockk<MethodArgumentNotValidException> { every { this@mockk.bindingResult } returns bindingResult }
+            val logger = LoggerFactory.getLogger(GlobalExceptionHandler::class.java) as Logger
+            val appender = ListAppender<ILoggingEvent>().apply { start() }
+            logger.addAppender(appender)
+
+            val response = try {
+                sut.handleMethodArgumentNotValid(
+                    ex, HttpHeaders(), HttpStatus.BAD_REQUEST, ServletWebRequest(request("/admin/settlement"))
+                )
+            } finally {
+                logger.detachAppender(appender)
+            }
+
+            val message = appender.list.single().formattedMessage
+            message shouldNotContain "비밀 메모"
+            message shouldNotContain "홍길동"
+            message shouldContain "field=items[0].unitPrice, value=-1"
+            message shouldContain "field=reserveAmount, value=-5"
+            (response!!.body as ErrorResponse).errors.first { it.field == "memo" }.value shouldBe "비밀 메모"
         }
     }
 
