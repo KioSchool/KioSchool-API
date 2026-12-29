@@ -22,10 +22,13 @@ import org.springframework.web.bind.annotation.*
 class AdminUserController(
     private val userFacade: UserFacade
 ) {
-    @Operation(summary = "로그인 유저 정보 조회", description = "현재 로그인한 유저의 정보를 조회합니다.")
+    @Operation(
+        summary = "로그인 유저 정보 조회",
+        description = "현재 로그인한 유저의 정보를 조회합니다.<br>축제 패스 상태(festivalPass)는 이 주소의 응답에만 있습니다."
+    )
     @GetMapping("/user")
     fun getUser(@AdminUsername username: String): UserDto {
-        return userFacade.getUser(username)
+        return userFacade.getMyUser(username)
     }
 
     @Operation(

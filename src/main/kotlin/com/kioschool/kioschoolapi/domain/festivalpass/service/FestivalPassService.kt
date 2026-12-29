@@ -16,6 +16,7 @@ import com.kioschool.kioschoolapi.global.common.util.BusinessDay
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -61,6 +62,15 @@ class FestivalPassService(
                 FestivalPassRequestDto.of(it, overdue)
             }
         )
+    }
+
+    /** 탈퇴할 때 쓴다. 돈 기록은 남기고 사람 이름만 지운다(depositorName은 K207 같은 주점 번호다). */
+    @Transactional
+    fun clearDepositorNames(user: User) {
+        requestRepository.findAllByUserId(user.id).forEach {
+            it.reportedDepositorName = null
+            it.bankDepositorName = null
+        }
     }
 
     /** 패스는 주점을 만든 계정의 것이라, 누가 부르든 주인의 패스를 본다. */

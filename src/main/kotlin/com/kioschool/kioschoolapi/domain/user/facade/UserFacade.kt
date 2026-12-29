@@ -3,6 +3,7 @@ package com.kioschool.kioschoolapi.domain.user.facade
 import com.kioschool.kioschoolapi.domain.account.event.AccountChangedEvent
 import com.kioschool.kioschoolapi.domain.account.event.AccountSnapshot
 import com.kioschool.kioschoolapi.domain.email.service.EmailService
+import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.mailbox.signature.service.MailSignatureService
 import com.kioschool.kioschoolapi.domain.user.dto.common.SuperAdminUserDto
 import com.kioschool.kioschoolapi.domain.user.dto.common.UserDto
@@ -31,6 +32,7 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.time.LocalDateTime
 
 @Component
 class UserFacade(
@@ -44,6 +46,7 @@ class UserFacade(
     private val eventPublisher: ApplicationEventPublisher,
     private val mailSignatureService: MailSignatureService,
     private val workspaceService: WorkspaceService,
+    private val festivalPassService: FestivalPassService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -151,6 +154,12 @@ class UserFacade(
 
     fun getUser(loginId: String) = UserDto.of(userService.getUser(loginId))
 
+    // getUser는 쓰기 요청마다 불릴 수 있어, 패스 조회는 내 정보 화면에만 붙인다.
+    fun getMyUser(loginId: String): UserDto {
+        val user = userService.getUser(loginId)
+        return UserDto.of(user).copy(festivalPass = festivalPassService.getStatus(user, LocalDateTime.now()))
+    }
+
     // 동의 기능 전에 가입한 계정이 관리자 화면에 들어올 때 받는 동의. 다시 보내면 마지막 동의로 덮어쓴다.
     fun recordPrivacyConsent(loginId: String, privacyPolicyVersion: String): UserDto {
         val user = userService.getUser(loginId)
@@ -172,6 +181,7 @@ class UserFacade(
         userSessionService.deleteAllOf(user)
         user.email?.let { emailService.deleteAllEmailCodes(it) }
         mailSignatureService.deleteMine(user)
+        festivalPassService.clearDepositorNames(user)
         userService.withdraw(user)
         // 탈퇴하면 계좌가 지워져 그 사람이 주인인 주점의 손님 화면에서 계좌가 빠진다.
         val accountAfter = AccountSnapshot.of(user.account)

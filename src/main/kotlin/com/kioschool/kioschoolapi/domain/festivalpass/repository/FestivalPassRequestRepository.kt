@@ -29,6 +29,11 @@ interface FestivalPassRequestRepository : JpaRepository<FestivalPassRequest, Lon
         @Param("statuses") statuses: Collection<FestivalPassRequestStatus>
     ): FestivalPassRequest?
 
+    // 바뀐 행은 모든 칸을 다시 쓰므로, 잠그지 않으면 동시에 한 발급이 옛 상태로 되돌아갈 수 있다.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from FestivalPassRequest r where r.user.id = :userId")
+    fun findAllByUserId(@Param("userId") userId: Long): List<FestivalPassRequest>
+
     fun findFirstByUserIdAndSeasonIdAndStatusIn(
         userId: Long,
         seasonId: Long,

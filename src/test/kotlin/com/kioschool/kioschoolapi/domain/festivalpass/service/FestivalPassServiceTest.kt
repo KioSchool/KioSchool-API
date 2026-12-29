@@ -173,6 +173,37 @@ class FestivalPassServiceTest : DescribeSpec({
         }
     }
 
+    describe("clearDepositorNames") {
+        it("사람 이름 두 칸만 지우고 금액과 K207은 남긴다") {
+            val request = FestivalPassRequest(
+                user = user,
+                season = spring,
+                workspaceId = 207L,
+                workspaceName = "컴공 주점",
+                amount = 4900,
+                depositorName = "K207",
+                status = FestivalPassRequestStatus.ISSUED,
+                source = "TABLE_LIMIT",
+                refundPolicyVersion = "2027-01",
+                phase = null,
+                requestedAt = at(5, 20, 12, 12),
+                lastSubmittedAt = at(5, 20, 12, 12)
+            ).apply {
+                reportedDepositorName = "김운영"
+                bankDepositorName = "김은행"
+            }
+            every { requestRepository.findAllByUserId(user.id) } returns listOf(request)
+
+            sut.clearDepositorNames(user)
+
+            request.reportedDepositorName shouldBe null
+            request.bankDepositorName shouldBe null
+            request.depositorName shouldBe "K207"
+            request.amount shouldBe 4900
+            request.status shouldBe FestivalPassRequestStatus.ISSUED
+        }
+    }
+
     describe("checkUnlocked") {
         val owner = SampleEntity.userWithId(5L)
         val workspace = SampleEntity.workspaceWithId(207L)
