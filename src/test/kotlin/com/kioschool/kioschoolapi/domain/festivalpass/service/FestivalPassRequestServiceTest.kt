@@ -190,6 +190,7 @@ class FestivalPassRequestServiceTest : DescribeSpec({
             found.status shouldBe FestivalPassRequestStatus.REQUESTED
             found.reportedDepositorName shouldBe "김하늘"
             found.lastSubmittedAt shouldBe now
+            found.remindedAt shouldBe null
             verify(exactly = 1) { eventPublisher.publishEvent(FestivalPassRequestSubmittedEvent(77L, true)) }
         }
 

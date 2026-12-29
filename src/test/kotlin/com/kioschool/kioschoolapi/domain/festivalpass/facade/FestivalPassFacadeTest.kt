@@ -204,6 +204,15 @@ class FestivalPassFacadeTest : DescribeSpec({
 
             sut.submitRequest("owner", body()) shouldBe status(openRequest)
         }
+
+        it("유일 조건에 걸렸는데 남은 요청이 없으면 오류를 그대로 던진다") {
+            loginAs("owner", 208L)
+            val error = DataIntegrityViolationException("not null")
+            every { festivalPassRequestService.submit(any(), any(), any(), any(), any(), any()) } throws error
+            every { festivalPassService.getStatus(owner, any()) } returns status()
+
+            shouldThrow<DataIntegrityViolationException> { sut.submitRequest("owner", body()) } shouldBe error
+        }
     }
 
     describe("reportDepositorName") {

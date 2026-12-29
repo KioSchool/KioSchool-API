@@ -8,6 +8,7 @@ import com.kioschool.kioschoolapi.domain.festivalpass.dto.PaymentAccountDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.PaymentInfoDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.ReportDepositorNameRequestBody
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassSeason
+import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassStatus
 import com.kioschool.kioschoolapi.domain.festivalpass.property.FestivalPassProperties
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassRequestService
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
@@ -60,8 +61,12 @@ class FestivalPassFacade(
         try {
             festivalPassRequestService.submit(user, workspace, season, body.source, phase, now)
         } catch (e: DataIntegrityViolationException) {
-            // 동시에 누른 다른 요청이 먼저 저장됐다. 그 상태를 그대로 준다
+            // 동시에 누른 다른 요청이 먼저 저장됐다면 요청이 남아 있다. 없으면 다른 오류라 성공으로 답하지 않는다
+            val status = festivalPassService.getStatus(user, now)
+            if (status.status == FestivalPassStatus.NONE) throw e
+
             log.info("festival pass request already saved. userId={}", user.id)
+            return status
         }
 
         return festivalPassService.getStatus(user, now)

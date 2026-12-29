@@ -49,7 +49,6 @@ class FestivalPassRequestService(
         if (tappedTwice) return
 
         reopen(open, now)
-        open.remindedAt = null
         eventPublisher.publishEvent(FestivalPassRequestSubmittedEvent(open.id, renamed = false))
     }
 
@@ -98,6 +97,7 @@ class FestivalPassRequestService(
     private fun reopen(request: FestivalPassRequest, now: LocalDateTime) {
         request.status = FestivalPassRequestStatus.REQUESTED
         request.lastSubmittedAt = now
+        request.remindedAt = null
     }
 
     companion object {
