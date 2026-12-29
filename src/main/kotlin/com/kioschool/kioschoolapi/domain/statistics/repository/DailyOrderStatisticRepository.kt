@@ -49,6 +49,10 @@ interface DailyOrderStatisticRepository : JpaRepository<DailyOrderStatistic, Lon
     @Query("SELECT COUNT(DISTINCT d.workspace.id) FROM DailyOrderStatistic d WHERE d.referenceDate >= :since AND d.totalOrders > 0 AND d.excludedFromCalendar = false")
     fun countActiveWorkspacesSince(@Param("since") since: LocalDate): Long
 
+    /** 그 기간에 주문이 있고 달력에서 숨기지 않은 날이 하루라도 있는 주점 수. */
+    @Query("SELECT COUNT(DISTINCT d.workspace.id) FROM DailyOrderStatistic d WHERE d.referenceDate BETWEEN :startsOn AND :endsOn AND d.totalOrders > 0 AND d.excludedFromCalendar = false")
+    fun countOpenedWorkspaces(@Param("startsOn") startsOn: LocalDate, @Param("endsOn") endsOn: LocalDate): Int
+
     @Query("SELECT COALESCE(SUM(d.totalOrders), 0) FROM DailyOrderStatistic d WHERE d.referenceDate >= :since AND d.workspace.id = :workspaceId")
     fun sumTotalOrdersSinceByWorkspace(@Param("since") since: LocalDate, @Param("workspaceId") workspaceId: Long): Long
 

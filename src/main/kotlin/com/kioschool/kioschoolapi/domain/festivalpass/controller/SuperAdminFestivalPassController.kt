@@ -1,8 +1,14 @@
 package com.kioschool.kioschoolapi.domain.festivalpass.controller
 
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassHistoryDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassReasonRequestBody
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassSalesDto
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassSummaryDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.IssueFestivalPassRequestBody
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.IssueFreeFestivalPassRequestBody
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.PendingDepositDto
+import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassHistoryStatus
+import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestStatus
 import com.kioschool.kioschoolapi.domain.festivalpass.facade.SuperAdminFestivalPassFacade
 import com.kioschool.kioschoolapi.global.security.annotation.AdminUsername
 import io.swagger.v3.oas.annotations.Operation
@@ -17,6 +23,37 @@ import org.springframework.web.bind.annotation.*
 class SuperAdminFestivalPassController(
     private val superAdminFestivalPassFacade: SuperAdminFestivalPassFacade
 ) {
+    @Operation(summary = "요약 조회", description = "확인할 입금과 오늘 발급, 파는 시즌의 판매 수를 조회합니다.")
+    @GetMapping("/summary")
+    fun getSummary(): FestivalPassSummaryDto {
+        return superAdminFestivalPassFacade.getSummary()
+    }
+
+    @Operation(summary = "입금 요청 조회", description = "처음 요청한 순서로 조회합니다.")
+    @GetMapping("/requests")
+    fun getRequests(
+        @RequestParam(defaultValue = "REQUESTED") status: FestivalPassRequestStatus
+    ): List<PendingDepositDto> {
+        return superAdminFestivalPassFacade.getRequests(status)
+    }
+
+    @Operation(summary = "지난 기록 조회", description = "처리한 요청과 무료 발급을 최근에 처리한 순서로 조회합니다.")
+    @GetMapping("/history")
+    fun getHistory(
+        @RequestParam(required = false) status: FestivalPassHistoryStatus?,
+        @RequestParam(required = false) keyword: String?,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "20") size: Int
+    ): FestivalPassHistoryDto {
+        return superAdminFestivalPassFacade.getHistory(status, keyword, page, size)
+    }
+
+    @Operation(summary = "판매 현황 조회")
+    @GetMapping("/sales")
+    fun getSales(@RequestParam season: String): FestivalPassSalesDto {
+        return superAdminFestivalPassFacade.getSales(season)
+    }
+
     @Operation(summary = "입금 확인 후 발급", description = "통장에 찍힌 이름을 적고 패스를 발급합니다.")
     @PostMapping("/requests/{requestId}/issue")
     @ResponseStatus(HttpStatus.NO_CONTENT)

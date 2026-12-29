@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 
 @Repository
 interface FestivalPassRepository : JpaRepository<FestivalPass, Long> {
@@ -21,6 +22,17 @@ interface FestivalPassRepository : JpaRepository<FestivalPass, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from FestivalPass p where p.id = :id")
     fun findByIdForUpdate(@Param("id") id: Long): FestivalPass?
+
+    @Query("select p from FestivalPass p join fetch p.user join fetch p.season")
+    fun findAllWithUserAndSeason(): List<FestivalPass>
+
+    @Query("select p from FestivalPass p join fetch p.user join fetch p.season s where s.id = :seasonId")
+    fun findAllBySeasonIdWithUserAndSeason(@Param("seasonId") seasonId: Long): List<FestivalPass>
+
+    fun findAllByRevokedAtIsNullAndIssuedAtGreaterThanEqualAndIssuedAtLessThan(
+        from: LocalDateTime,
+        to: LocalDateTime
+    ): List<FestivalPass>
 
     fun existsByUserIdAndSeasonIdAndRevokedAtIsNull(userId: Long, seasonId: Long): Boolean
 

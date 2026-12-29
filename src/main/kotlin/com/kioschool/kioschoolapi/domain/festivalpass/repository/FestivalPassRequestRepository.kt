@@ -34,6 +34,16 @@ interface FestivalPassRequestRepository : JpaRepository<FestivalPassRequest, Lon
     @Query("select r from FestivalPassRequest r where r.user.id = :userId")
     fun findAllByUserId(@Param("userId") userId: Long): List<FestivalPassRequest>
 
+    /** 처음 요청한 순서로 준다. */
+    @Query("select r from FestivalPassRequest r join fetch r.user where r.status = :status order by r.requestedAt")
+    fun findAllByStatusWithUser(@Param("status") status: FestivalPassRequestStatus): List<FestivalPassRequest>
+
+    @Query("select r from FestivalPassRequest r join fetch r.user")
+    fun findAllWithUser(): List<FestivalPassRequest>
+
+    @Query("select r from FestivalPassRequest r join fetch r.user where r.season.id = :seasonId")
+    fun findAllBySeasonIdWithUser(@Param("seasonId") seasonId: Long): List<FestivalPassRequest>
+
     fun findFirstByUserIdAndSeasonIdAndStatusIn(
         userId: Long,
         seasonId: Long,
