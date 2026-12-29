@@ -96,6 +96,10 @@ enum class ErrorCode(
     MAIL_TEMPLATE_INVALID(HttpStatus.BAD_REQUEST, "메일 내용을 확인해 주세요. 쓸 수 없는 값이 있거나 링크가 올바르지 않습니다."),
     MAIL_UNSUBSCRIBE_TOKEN_INVALID(HttpStatus.NOT_FOUND, "링크가 올바르지 않습니다."),
 
+    // Festival
+    FESTIVAL_ALREADY_STARTED(HttpStatus.BAD_REQUEST, "이미 시작한 축제의 날짜는 바꿀 수 없습니다."),
+    INVALID_OPERATING_DAYS(HttpStatus.BAD_REQUEST, "축제 날짜는 오늘부터 120일 안에서 고를 수 있고, 이어진 날은 7일까지입니다."),
+
     // Security
     AUTHENTICATION_REQUIRED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),

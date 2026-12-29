@@ -18,6 +18,8 @@ interface DailyOrderStatisticRepository : JpaRepository<DailyOrderStatistic, Lon
 
     fun findAllByTotalOrders(totalOrders: Int): List<DailyOrderStatistic>
 
+    fun findAllByWorkspaceIdAndTotalOrdersGreaterThan(workspaceId: Long, totalOrders: Int): List<DailyOrderStatistic>
+
     fun deleteByWorkspaceId(workspaceId: Long)
 
     @Query("SELECT COALESCE(SUM(d.totalRevenue), 0) FROM DailyOrderStatistic d WHERE d.excludedFromCalendar = false")
