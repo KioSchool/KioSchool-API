@@ -45,6 +45,7 @@ object BenchmarkGrouping {
         madeTableCounts: Map<Long, Int>,
         range: IntRange
     ): BenchmarkGroup {
+        // 우리는 지금 테이블 수로 보므로 예전에 더 많이 만들었어도 늘 폭 안이다
         val similarDays = days.filter { day ->
             day.workspaceId == target.workspaceId || madeTableCounts[day.workspaceId]?.let { it in range } == true
         }

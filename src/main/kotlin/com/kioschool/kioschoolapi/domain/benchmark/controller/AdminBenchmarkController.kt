@@ -20,7 +20,9 @@ class AdminBenchmarkController(
 ) {
     @Operation(
         summary = "비교할 수 있는 주점 수 조회",
-        description = "같은 날 영업한 주점, 테이블 수가 비슷한 주점, 지금까지 모든 주점이 몇 곳인지 반환합니다. 날짜를 비우면 같은 날은 뺍니다."
+        description = "같은 날 영업한 주점, 테이블 수가 비슷한 주점, 지금까지 모든 주점이 몇 곳인지 반환합니다. 날짜를 비우면 같은 날은 뺍니다. " +
+            "테이블 수가 비슷한 주점이 모자라면 그 자리에 SIMILAR_TABLES 대신 RECENT_SEASONS(직전 두 시즌의 모든 주점)를 보냅니다. " +
+            "아직 끝나지 않은 날이면 SAME_DAY의 workspaceCount가 null이고 unavailableReason이 DAY_NOT_CLOSED입니다."
     )
     @GetMapping("/availability")
     fun getAvailability(
