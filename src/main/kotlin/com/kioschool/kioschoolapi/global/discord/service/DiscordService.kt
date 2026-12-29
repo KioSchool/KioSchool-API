@@ -46,6 +46,9 @@ class DiscordService(
     }
 
     @Async
+    fun sendRecapAlert(message: String) = send("## [RECAP]\n$message")
+
+    @Async
     fun sendPopupResult(sender: String, result: String) {
         val message = """## [팝업 결과]
         |전송자: $sender

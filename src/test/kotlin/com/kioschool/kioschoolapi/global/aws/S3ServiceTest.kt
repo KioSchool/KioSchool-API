@@ -1,17 +1,23 @@
 package com.kioschool.kioschoolapi.global.aws
 
+import com.amazonaws.auth.AWSStaticCredentialsProvider
+import com.amazonaws.auth.BasicAWSCredentials
 import com.amazonaws.services.s3.AmazonS3Client
+import com.amazonaws.services.s3.AmazonS3ClientBuilder
 import com.amazonaws.services.s3.model.ObjectMetadata
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.ints.shouldBeInRange
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.mockk.*
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.transaction.interceptor.DefaultTransactionAttribute
 import java.io.InputStream
 import java.net.URI
+import java.time.Duration
 
 class S3ServiceTest : DescribeSpec({
     val amazonS3Client = mockk<AmazonS3Client>()
@@ -28,6 +34,20 @@ class S3ServiceTest : DescribeSpec({
             verify(exactly = 1) {
                 amazonS3Client.deleteObject("test-bucket", "inquiry/inquiry-1/abc.png")
             }
+        }
+    }
+
+    describe("createUploadUrl") {
+        it("그 자리에 그 형식으로만, 정한 시간 동안 올릴 수 있는 주소를 만든다") {
+            val client = AmazonS3ClientBuilder.standard().withRegion("ap-northeast-2")
+                .withCredentials(AWSStaticCredentialsProvider(BasicAWSCredentials("test", "test")))
+                .build() as AmazonS3Client
+
+            val url = S3Service(client, "test-bucket").createUploadUrl("recap/a.mp4", "video/mp4", Duration.ofMinutes(30))
+
+            URI(url).path shouldBe "/recap/a.mp4"
+            url shouldContain "X-Amz-SignedHeaders=content-type%3Bhost"
+            Regex("X-Amz-Expires=(\\d+)").find(url)!!.groupValues[1].toInt() shouldBeInRange 1790..1800
         }
     }
 

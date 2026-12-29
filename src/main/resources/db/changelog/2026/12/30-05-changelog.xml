@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS"
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+  <!-- 축제 영상과 포스터. 만드는 일은 따로 도는 프로그램이 하고, 여기에는 어디까지 했는지와 결과를 적는다. -->
+  <changeSet author="ji-inpark" id="festival-recap-1">
+    <createTable tableName="festival_recap">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="workspace_id" type="BIGINT">
+        <constraints nullable="false"
+          foreignKeyName="fk_festival_recap_workspace"
+          references="workspace(id)"
+          deleteCascade="true"/>
+      </column>
+      <column name="festival_start_date" type="DATE">
+        <constraints nullable="false"/>
+      </column>
+      <column name="festival_end_date" type="DATE">
+        <constraints nullable="false"/>
+      </column>
+      <column name="immediate" type="BOOLEAN">
+        <constraints nullable="false"/>
+      </column>
+      <column name="share_token" type="VARCHAR(32)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="status" type="VARCHAR(20)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="display_name" type="VARCHAR(100)"/>
+      <column name="facts" type="TEXT"/>
+      <column name="video_url" type="VARCHAR(512)"/>
+      <column name="video_seconds" type="INT"/>
+      <column name="progress" type="TEXT"/>
+      <column name="leased_until" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="retry_requested" type="BOOLEAN">
+        <constraints nullable="false"/>
+      </column>
+      <column name="opened_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="redraw_count" type="INT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="failure_reason" type="VARCHAR(500)"/>
+      <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+    </createTable>
+    <addUniqueConstraint tableName="festival_recap"
+      columnNames="workspace_id, festival_start_date"
+      constraintName="uk_festival_recap"/>
+    <addUniqueConstraint tableName="festival_recap"
+      columnNames="share_token"
+      constraintName="uk_festival_recap_share_token"/>
+  </changeSet>
+
+  <changeSet author="ji-inpark" id="festival-recap-2">
+    <createTable tableName="festival_recap_poster">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="recap_id" type="BIGINT">
+        <constraints nullable="false"
+          foreignKeyName="fk_festival_recap_poster_recap"
+          references="festival_recap(id)"
+          deleteCascade="true"/>
+      </column>
+      <column name="kind" type="VARCHAR(30)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="status" type="VARCHAR(20)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="original_url" type="VARCHAR(512)"/>
+      <column name="redrawn_url" type="VARCHAR(512)"/>
+      <column name="selected" type="VARCHAR(20)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="redrawing" type="BOOLEAN">
+        <constraints nullable="false"/>
+      </column>
+      <column name="redraw_number" type="INT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+    </createTable>
+    <addUniqueConstraint tableName="festival_recap_poster"
+      columnNames="recap_id, kind"
+      constraintName="uk_festival_recap_poster"/>
+  </changeSet>
+
+  <!-- 영상과 포스터에 그릴 그림을 고르려고 AI에게 물은 답. 같은 메뉴는 다시 묻지 않는다. -->
+  <changeSet author="ji-inpark" id="festival-recap-3">
+    <createTable tableName="menu_label">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="name" type="VARCHAR(255)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="description" type="VARCHAR(255)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="label" type="TEXT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+    </createTable>
+    <addUniqueConstraint tableName="menu_label"
+      columnNames="name, description"
+      constraintName="uk_menu_label"/>
+  </changeSet>
+
+</databaseChangeLog>

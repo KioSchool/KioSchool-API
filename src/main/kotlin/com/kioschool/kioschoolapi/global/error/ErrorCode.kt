@@ -101,7 +101,16 @@ enum class ErrorCode(
     INVALID_OPERATING_DAYS(HttpStatus.BAD_REQUEST, "축제 날짜는 오늘부터 120일 안에서 고를 수 있고, 이어진 날은 7일까지입니다."),
     FESTIVAL_NOT_FOUND(HttpStatus.NOT_FOUND, "그날 시작한 축제가 없습니다."),
     FESTIVAL_NOT_STARTED(HttpStatus.BAD_REQUEST, "축제가 시작된 뒤부터 볼 수 있습니다."),
+    FESTIVAL_NOT_ENDED(HttpStatus.BAD_REQUEST, "축제가 끝난 뒤에 만들 수 있습니다."),
     SETTLEMENT_CONFLICT(HttpStatus.CONFLICT, "다른 기기에서 먼저 저장했습니다. 다시 불러온 뒤 고쳐 주세요."),
+
+    // Recap
+    RECAP_NOT_FOUND(HttpStatus.NOT_FOUND, "RECAP을 찾을 수 없습니다."),
+    RECAP_POSTER_NOT_FOUND(HttpStatus.NOT_FOUND, "포스터를 찾을 수 없습니다."),
+    RECAP_POSTER_REDRAWING(HttpStatus.CONFLICT, "이미 다시 그리고 있습니다."),
+    RECAP_REDRAW_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "포스터는 두 번까지 다시 그릴 수 있습니다."),
+    RECAP_NOT_RETRYABLE(HttpStatus.CONFLICT, "만드는 중이거나 다시 만들 것이 없습니다."),
+    RECAP_DRAWING_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 그릴 수 있는 포스터를 모두 그렸습니다."),
 
     // Festival Pass
     FESTIVAL_PASS_REQUIRED(HttpStatus.FORBIDDEN, "축제 패스가 필요합니다."),
