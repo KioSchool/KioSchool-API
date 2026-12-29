@@ -100,6 +100,16 @@ enum class ErrorCode(
     FESTIVAL_ALREADY_STARTED(HttpStatus.BAD_REQUEST, "이미 시작한 축제의 날짜는 바꿀 수 없습니다."),
     INVALID_OPERATING_DAYS(HttpStatus.BAD_REQUEST, "축제 날짜는 오늘부터 120일 안에서 고를 수 있고, 이어진 날은 7일까지입니다."),
 
+    // Festival Pass
+    FESTIVAL_PASS_REQUIRED(HttpStatus.FORBIDDEN, "축제 패스가 필요합니다."),
+    FESTIVAL_PASS_OWNER_ONLY(HttpStatus.FORBIDDEN, "주점을 만든 계정만 축제 패스를 살 수 있습니다."),
+    FESTIVAL_PASS_NOT_ON_SALE(HttpStatus.BAD_REQUEST, "지금은 축제 패스를 살 수 없습니다."),
+    FESTIVAL_PASS_ALREADY_ACTIVE(HttpStatus.CONFLICT, "이미 축제 패스를 쓰고 있습니다."),
+    FESTIVAL_PASS_REQUEST_OPEN(HttpStatus.CONFLICT, "확인 중인 입금이 있습니다. 먼저 처리해 주세요."),
+    FESTIVAL_PASS_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "입금 요청을 찾을 수 없습니다."),
+    FESTIVAL_PASS_REQUEST_ALREADY_HANDLED(HttpStatus.CONFLICT, "이미 처리된 입금 요청입니다."),
+    FESTIVAL_PASS_NOT_FOUND(HttpStatus.NOT_FOUND, "발급한 축제 패스를 찾을 수 없습니다."),
+
     // Security
     AUTHENTICATION_REQUIRED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),

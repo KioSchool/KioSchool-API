@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS"
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+  <!-- 시즌마다 한 줄. 값은 바꾸지 않고 새 시즌을 넣는다 -->
+  <changeSet author="ji-inpark" id="festival-pass-1">
+    <createTable tableName="festival_pass_season">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="code" type="VARCHAR(20)">
+        <constraints nullable="false" unique="true" uniqueConstraintName="uk_festival_pass_season_code"/>
+      </column>
+      <column name="starts_on" type="DATE">
+        <constraints nullable="false"/>
+      </column>
+      <column name="ends_on" type="DATE">
+        <constraints nullable="false"/>
+      </column>
+      <column name="on_sale_from" type="DATE">
+        <constraints nullable="false"/>
+      </column>
+      <column name="price" type="INT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="regular_price" type="INT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="refund_policy_version" type="VARCHAR(30)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+    </createTable>
+  </changeSet>
+
+  <!-- 돈 기록이라 주점을 지워도 남도록 workspace_id에는 FK를 걸지 않는다 -->
+  <changeSet author="ji-inpark" id="festival-pass-2">
+    <createTable tableName="festival_pass_request">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="user_id" type="BIGINT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="season_id" type="BIGINT">
+        <constraints nullable="false" foreignKeyName="fk_festival_pass_request_season"
+          references="festival_pass_season(id)"/>
+      </column>
+      <column name="workspace_id" type="BIGINT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="workspace_name" type="VARCHAR(255)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="amount" type="INT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="depositor_name" type="VARCHAR(50)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="reported_depositor_name" type="VARCHAR(50)"/>
+      <column name="bank_depositor_name" type="VARCHAR(50)"/>
+      <column name="status" type="VARCHAR(20)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="source" type="VARCHAR(30)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="refund_policy_version" type="VARCHAR(30)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="phase" type="VARCHAR(20)"/>
+      <column name="requested_at" type="TIMESTAMP WITHOUT TIME ZONE">
+        <constraints nullable="false"/>
+      </column>
+      <column name="last_submitted_at" type="TIMESTAMP WITHOUT TIME ZONE">
+        <constraints nullable="false"/>
+      </column>
+      <column name="reminded_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="handled_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="handled_by" type="VARCHAR(255)"/>
+      <column name="handled_reason" type="VARCHAR(255)"/>
+      <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+    </createTable>
+    <addForeignKeyConstraint
+      constraintName="fk_festival_pass_request_user"
+      baseTableName="festival_pass_request" baseColumnNames="user_id"
+      referencedTableName="user" referencedColumnNames="id"/>
+  </changeSet>
+
+  <changeSet author="ji-inpark" id="festival-pass-3">
+    <createTable tableName="festival_pass">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="user_id" type="BIGINT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="season_id" type="BIGINT">
+        <constraints nullable="false" foreignKeyName="fk_festival_pass_season"
+          references="festival_pass_season(id)"/>
+      </column>
+      <column name="request_id" type="BIGINT">
+        <constraints foreignKeyName="fk_festival_pass_request"
+          references="festival_pass_request(id)"/>
+      </column>
+      <column name="workspace_id" type="BIGINT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="workspace_name" type="VARCHAR(255)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="issued_at" type="TIMESTAMP WITHOUT TIME ZONE">
+        <constraints nullable="false"/>
+      </column>
+      <column name="issued_by" type="VARCHAR(255)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="issued_reason" type="VARCHAR(255)"/>
+      <column name="revoked_by" type="VARCHAR(255)"/>
+      <column name="revoked_reason" type="VARCHAR(255)"/>
+      <column name="revoked_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+    </createTable>
+    <addForeignKeyConstraint
+      constraintName="fk_festival_pass_user"
+      baseTableName="festival_pass" baseColumnNames="user_id"
+      referencedTableName="user" referencedColumnNames="id"/>
+  </changeSet>
+
+  <!-- 사용자와 시즌마다 열린 요청 하나, 살아 있는 패스 하나 -->
+  <changeSet author="ji-inpark" id="festival-pass-4">
+    <sql>CREATE UNIQUE INDEX uk_festival_pass_request_open ON festival_pass_request (user_id, season_id) WHERE status IN ('REQUESTED', 'DEPOSIT_NOT_FOUND')</sql>
+    <sql>CREATE UNIQUE INDEX uk_festival_pass_active ON festival_pass (user_id, season_id) WHERE revoked_at IS NULL</sql>
+    <rollback>
+      <sql>DROP INDEX uk_festival_pass_active</sql>
+      <sql>DROP INDEX uk_festival_pass_request_open</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

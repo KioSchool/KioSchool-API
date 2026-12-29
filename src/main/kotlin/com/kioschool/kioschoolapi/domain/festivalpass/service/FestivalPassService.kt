@@ -1,0 +1,79 @@
+package com.kioschool.kioschoolapi.domain.festivalpass.service
+
+import com.kioschool.kioschoolapi.domain.festival.service.FestivalSeason
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassDto
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassRequestDto
+import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassSeason
+import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestStatus
+import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassStatus
+import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRepository
+import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRequestRepository
+import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassSeasonRepository
+import com.kioschool.kioschoolapi.domain.user.entity.User
+import com.kioschool.kioschoolapi.domain.workspace.entity.Workspace
+import com.kioschool.kioschoolapi.global.common.enums.UserRole
+import com.kioschool.kioschoolapi.global.common.util.BusinessDay
+import com.kioschool.kioschoolapi.global.error.ErrorCode
+import com.kioschool.kioschoolapi.global.error.exception.CustomException
+import org.springframework.stereotype.Service
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+@Service
+class FestivalPassService(
+    private val seasonRepository: FestivalPassSeasonRepository,
+    private val requestRepository: FestivalPassRequestRepository,
+    private val passRepository: FestivalPassRepository
+) {
+    fun findSeasonOnSale(today: LocalDate): FestivalPassSeason? =
+        seasonRepository.findFirstByStartsOnLessThanEqualAndEndsOnGreaterThanEqual(today, today)
+            ?.takeIf { it.onSaleFrom <= today }
+
+    fun getStatus(user: User, now: LocalDateTime): FestivalPassDto {
+        val season = findSeasonOnSale(BusinessDay.of(now))
+        val passes = passRepository.findIssued(user.id)
+        val pass = passes.find { it.season.code == season?.code }
+        val request = if (season == null || pass != null) null else {
+            requestRepository.findFirstByUserIdAndSeasonIdAndStatusIn(
+                user.id, season.id, FestivalPassRequestStatus.OPEN
+            )
+        }
+
+        val status = when {
+            season == null -> FestivalPassStatus.NOT_ON_SALE
+            pass != null -> FestivalPassStatus.ACTIVE
+            request == null -> FestivalPassStatus.NONE
+            request.status == FestivalPassRequestStatus.REQUESTED -> FestivalPassStatus.REQUESTED
+            else -> FestivalPassStatus.DEPOSIT_NOT_FOUND
+        }
+
+        return FestivalPassDto(
+            season = season?.code,
+            status = status,
+            price = season?.price,
+            regularPrice = season?.regularPrice,
+            expiresOn = season?.endsOn,
+            issuedAt = pass?.issuedAt,
+            issuedSeasons = passes.map { it.season.code },
+            request = request?.let {
+                val overdue = it.status == FestivalPassRequestStatus.REQUESTED &&
+                    WaitingTime.minutesBetween(it.lastSubmittedAt, now) >= OVERDUE_MINUTES
+                FestivalPassRequestDto.of(it, overdue)
+            }
+        )
+    }
+
+    /** 패스는 주점을 만든 계정의 것이라, 누가 부르든 주인의 패스를 본다. */
+    fun checkUnlocked(user: User, workspace: Workspace, date: LocalDate) {
+        if (user.role == UserRole.SUPER_ADMIN) return
+
+        val unlocked = passRepository.existsByUserIdAndSeasonCodeAndRevokedAtIsNull(
+            workspace.owner.id, FestivalSeason.codeOf(date)
+        )
+        if (!unlocked) throw CustomException(ErrorCode.FESTIVAL_PASS_REQUIRED)
+    }
+
+    companion object {
+        private const val OVERDUE_MINUTES = 60L
+    }
+}
