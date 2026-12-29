@@ -9,13 +9,15 @@ fun benchmarkDay(
     date: LocalDate,
     ownerId: Long = workspaceId,
     usedTableCount: Int = 10,
-    totalOrders: Int = 80
+    totalOrders: Int = 80,
+    totalRevenue: Long = 1_600_000
 ) = BenchmarkDay(
     workspaceId = workspaceId,
     ownerId = ownerId,
     date = date,
     usedTableCount = usedTableCount,
     totalOrders = totalOrders,
+    totalRevenue = totalRevenue,
     firstOrderAt = date.atTime(18, 46),
     lastOrderAt = date.atTime(23, 35)
 )

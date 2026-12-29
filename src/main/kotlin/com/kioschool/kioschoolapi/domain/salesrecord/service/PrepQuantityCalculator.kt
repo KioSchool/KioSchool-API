@@ -11,6 +11,7 @@ import com.kioschool.kioschoolapi.domain.salesrecord.dto.PrepQuantityRequest
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SimilarTablesEstimateDto
 import com.kioschool.kioschoolapi.domain.salesrecord.enums.ExpectedOrdersBasis
 import com.kioschool.kioschoolapi.global.common.enums.UnavailableReason
+import com.kioschool.kioschoolapi.global.common.util.median
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import kotlin.math.max
@@ -107,13 +108,11 @@ object PrepQuantityCalculator {
 
     /** 주점마다 하루 평균 주문 수를 오늘 영업시간에 맞춰 바꾸고, 그 가운데 값을 쓴다. */
     private fun estimateFromSimilarTables(daysByWorkspace: List<List<BenchmarkDay>>, hours: OpeningHours?): Int =
-        median(
-            daysByWorkspace.map { days ->
-                val dailyOrders = days.map { it.totalOrders }.average()
-                if (hours == null) dailyOrders
-                else dailyOrders * OrderTimeShare.between(hours) / OrderTimeShare.between(averageHours(days))
-            }
-        ).roundToInt()
+        daysByWorkspace.map { days ->
+            val dailyOrders = days.map { it.totalOrders }.average()
+            if (hours == null) dailyOrders
+            else dailyOrders * OrderTimeShare.between(hours) / OrderTimeShare.between(averageHours(days))
+        }.median().roundToInt()
 
     private fun averageHours(days: List<BenchmarkDay>): OpeningHours {
         val hours = days.map { OpeningHours.between(it.firstOrderAt, it.lastOrderAt) }
@@ -169,9 +168,4 @@ object PrepQuantityCalculator {
         openAt = base.openingHours.openAt(base.date),
         closeAt = base.openingHours.closeAt(base.date)
     )
-
-    private fun median(values: List<Double>): Double {
-        val sorted = values.sorted()
-        return (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
-    }
 }

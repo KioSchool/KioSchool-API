@@ -138,6 +138,7 @@ class BenchmarkDayRepositoryTest : DescribeSpec({
                         date = date,
                         usedTableCount = 12,
                         totalOrders = 15,
+                        totalRevenue = 300_000,
                         firstOrderAt = date.atTime(18, 46),
                         lastOrderAt = date.atTime(23, 35)
                     )

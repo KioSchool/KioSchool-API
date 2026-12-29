@@ -99,6 +99,9 @@ enum class ErrorCode(
     // Festival
     FESTIVAL_ALREADY_STARTED(HttpStatus.BAD_REQUEST, "이미 시작한 축제의 날짜는 바꿀 수 없습니다."),
     INVALID_OPERATING_DAYS(HttpStatus.BAD_REQUEST, "축제 날짜는 오늘부터 120일 안에서 고를 수 있고, 이어진 날은 7일까지입니다."),
+    FESTIVAL_NOT_FOUND(HttpStatus.NOT_FOUND, "그날 시작한 축제가 없습니다."),
+    FESTIVAL_NOT_STARTED(HttpStatus.BAD_REQUEST, "축제가 시작된 뒤부터 볼 수 있습니다."),
+    SETTLEMENT_CONFLICT(HttpStatus.CONFLICT, "다른 기기에서 먼저 저장했습니다. 다시 불러온 뒤 고쳐 주세요."),
 
     // Festival Pass
     FESTIVAL_PASS_REQUIRED(HttpStatus.FORBIDDEN, "축제 패스가 필요합니다."),

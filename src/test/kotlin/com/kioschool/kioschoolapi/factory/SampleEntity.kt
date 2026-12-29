@@ -345,12 +345,19 @@ object SampleEntity {
         .apply { setId(id) }
 
     /** 그 시각에 들어온 주문. 메뉴 하나는 SalesItem이다. */
-    fun newSalesOrder(id: Long, at: LocalDateTime, vararg items: SalesItem) = Order(
+    fun newSalesOrder(
+        id: Long,
+        at: LocalDateTime,
+        vararg items: SalesItem,
+        tableNumber: Int = 1,
+        orderSession: OrderSession? = null
+    ) = Order(
         workspace = newWorkspace(1),
-        tableNumber = 1,
+        tableNumber = tableNumber,
         customerName = "test",
         orderNumber = id,
-        orderSession = null
+        totalPrice = items.sumOf { it.price * it.quantity },
+        orderSession = orderSession
     ).apply {
         setId(id)
         createdAt = at
