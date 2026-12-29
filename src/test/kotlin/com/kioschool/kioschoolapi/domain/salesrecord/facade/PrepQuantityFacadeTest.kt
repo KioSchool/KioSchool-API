@@ -91,6 +91,14 @@ class PrepQuantityFacadeTest : DescribeSpec({
         get().base?.date shouldBe date.minusDays(2)
     }
 
+    it("15건이 안 되는 날은 다른 영업일이 없을 때만 쓴다") {
+        givenDays(day(date.minusDays(2)), day(date.minusDays(1), orderCount = 14))
+        get().base?.date shouldBe date.minusDays(2)
+
+        givenDays(day(date.minusDays(2), orderCount = 3), day(date.minusDays(1), orderCount = 1))
+        get().base?.date shouldBe date.minusDays(1)
+    }
+
     it("아직 안 끝난 영업일도 쓴다") {
         givenDays(day(date.minusDays(1), closed = false))
 
@@ -115,6 +123,10 @@ class PrepQuantityFacadeTest : DescribeSpec({
         get().lastDayIncreaseShare shouldBe null
 
         every { workspaceOperatingDayService.getDates(1L) } returns emptyList()
+        get().lastDayIncreaseShare shouldBe null
+
+        // 하루짜리 행사는 전날보다 느는 마지막 날이 아니다
+        every { workspaceOperatingDayService.getDates(1L) } returns listOf(date.minusDays(3), date)
         get().lastDayIncreaseShare shouldBe null
     }
 })

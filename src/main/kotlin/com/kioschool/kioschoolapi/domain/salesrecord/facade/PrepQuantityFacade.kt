@@ -9,6 +9,7 @@ import com.kioschool.kioschoolapi.domain.salesrecord.dto.PrepQuantitiesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.PrepQuantityRequest
 import com.kioschool.kioschoolapi.domain.salesrecord.service.PrepQuantityCalculator
 import com.kioschool.kioschoolapi.domain.salesrecord.service.SalesRecordService
+import com.kioschool.kioschoolapi.domain.statistics.entity.DailyOrderStatistic
 import com.kioschool.kioschoolapi.domain.user.service.UserService
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import org.springframework.stereotype.Component
@@ -40,15 +41,20 @@ class PrepQuantityFacade(
         )
     }
 
-    private fun findLastBusinessDay(workspaceId: Long, date: LocalDate): FestivalDayDto? =
-        festivalFinder.find(workspaceId, LocalDateTime.now())
+    /** 적어 둔 날은 주문이 적어도 축제 날이다. 시험 주문 한두 건이 바탕이 되지 않게 그런 날은 다른 날이 없을 때만 쓴다. */
+    private fun findLastBusinessDay(workspaceId: Long, date: LocalDate): FestivalDayDto? {
+        val days = festivalFinder.find(workspaceId, LocalDateTime.now())
             .flatMap { it.days }
             .filter { it.orderCount > 0 && it.date < date && it.date >= date.minusDays(MAX_DAYS_BEFORE) }
-            .maxByOrNull { it.date }
+            .sortedBy { it.date }
 
+        return days.lastOrNull { it.orderCount >= DailyOrderStatistic.MIN_ORDERS_FOR_CALENDAR } ?: days.lastOrNull()
+    }
+
+    /** 이틀 이상 적어 둔 축제의 마지막 날. */
     private fun isLastDay(workspaceId: Long, date: LocalDate): Boolean {
         val plannedDates = workspaceOperatingDayService.getDates(workspaceId)
-        return date in plannedDates && date.plusDays(1) !in plannedDates
+        return date in plannedDates && date.minusDays(1) in plannedDates && date.plusDays(1) !in plannedDates
     }
 
     companion object {

@@ -128,6 +128,38 @@ class PrepQuantityCalculatorTest : DescribeSpec({
             quantities.estimates.similarTables.orders shouldBe 87
         }
 
+        it("어제의 3배가 넘게 나오면 어제 기록으로 어림하지 않는다") {
+            // 어제 낮에만 열어 40건, 오늘은 저녁에 엶. 저녁에 주문이 몰리는 비율을 곱하면 640건이 된다
+            val lunchOrders = (0 until 40).map {
+                newSalesOrder(it + 1L, yesterday.atTime(12, 0).plusMinutes(it * 4L), salesItem(tofu))
+            }
+            val quantities = calculate(
+                openAt = today.atTime(18, 0),
+                closeAt = today.plusDays(1).atTime(0, 0),
+                base = base(lunchOrders, shortageQuantity = 0)
+            )
+
+            quantities.estimates.lastBusinessDay shouldBe
+                LastBusinessDayEstimateDto(null, UnavailableReason.NOT_ENOUGH_RECORDS)
+            quantities.expectedOrders shouldBe 87
+            quantities.expectedOrdersBasis shouldBe ExpectedOrdersBasis.SIMILAR_TABLES
+            quantities.recommended(tofu) shouldBe 87
+            quantities.unavailableReason shouldBe null
+        }
+
+        it("어제 기록과 비슷한 주점 모두 쓸 수 없으면 까닭을 준다") {
+            val quantities = calculate(
+                openAt = today.atTime(18, 0),
+                closeAt = today.plusDays(1).atTime(0, 0),
+                base = base(listOf(newSalesOrder(1, yesterday.atTime(12, 0), salesItem(tofu)))),
+                similarTables = groupOf(emptyList())
+            )
+
+            quantities.expectedOrders shouldBe null
+            quantities.menus.shouldBeEmpty()
+            quantities.unavailableReason shouldBe UnavailableReason.NOT_ENOUGH_RECORDS
+        }
+
         it("어제와 겹치지 않는 시간이면 몫으로만 계산한다") {
             // 72 × 6 ÷ 88
             calculate(openAt = today.atTime(12, 0), closeAt = today.atTime(15, 0)).expectedOrders shouldBe 5
@@ -148,6 +180,18 @@ class PrepQuantityCalculatorTest : DescribeSpec({
                 similarTables = groupOf(peerDays.map { it.copy(totalOrders = 60) })
             )
 
+            quantities.expectedOrders shouldBe 72
+            quantities.expectedOrdersBasis shouldBe ExpectedOrdersBasis.LAST_BUSINESS_DAY
+        }
+
+        it("마지막 날이어도 테이블 수가 비슷하지 않은 주점의 값으로는 시작하지 않는다") {
+            val quantities = calculate(
+                isLastDay = true,
+                similarTables = BenchmarkGroup(BenchmarkGroupCode.RECENT_SEASONS, peerDays)
+            )
+
+            quantities.estimates.similarTables shouldBe
+                SimilarTablesEstimateDto(BenchmarkGroupCode.RECENT_SEASONS, 80, 12, null)
             quantities.expectedOrders shouldBe 72
             quantities.expectedOrdersBasis shouldBe ExpectedOrdersBasis.LAST_BUSINESS_DAY
         }
@@ -241,10 +285,11 @@ class PrepQuantityCalculatorTest : DescribeSpec({
             quantities.expectedOrders shouldBe 60
         }
 
-        it("하나만 보내면 영업시간을 모르는 것으로 본다") {
+        it("하나만 보내면 그 시각은 돌려주지만 주문 수는 시간에 맞추지 않는다") {
             val quantities = calculate(base = null, closeAt = today.atTime(22, 0))
 
-            quantities.closeAt shouldBe null
+            quantities.openAt shouldBe null
+            quantities.closeAt shouldBe today.atTime(22, 0)
             quantities.expectedOrders shouldBe 80
         }
 

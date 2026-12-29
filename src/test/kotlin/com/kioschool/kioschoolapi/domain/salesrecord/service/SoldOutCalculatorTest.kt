@@ -91,7 +91,8 @@ class SoldOutCalculatorTest : DescribeSpec({
 
             // 21:46, 21:47과 22:10~22:14
             item.ordersAfter shouldBe 7
-            item.ordersBefore shouldBe 50
+            // 21:45 전 50건과, 다시 판 동안의 21:48, 21:49, 22:00~22:09
+            item.ordersBefore shouldBe 62
             item.soldOutAt shouldBe soldOutAt
             item.resumedAt shouldBe day.atTime(21, 48)
         }
@@ -191,6 +192,35 @@ class SoldOutCalculatorTest : DescribeSpec({
             items.map { it.productId } shouldBe listOf(tofu, tea)
         }
 
+        it("계산하지 못한 메뉴는 뒤에 두고 아는 금액만 더한다") {
+            // 어묵탕은 6건 뒤에 품절되어 기록이 모자란다
+            val teaOut = soldOut(day.atTime(19, 11), tea)
+
+            val soldOutDay = SoldOutCalculator.calculate(day, orders, listOf(teaOut, soldOut()))
+
+            soldOutDay.items.map { it.productId } shouldBe listOf(tofu, tea)
+            soldOutDay.items.map { it.missedRevenue } shouldBe listOf(129_536L, null)
+            soldOutDay.missedRevenue shouldBe 129_536
+        }
+
+        it("일찍 잠깐 품절됐어도 마지막 품절 전까지 판 기록으로 계산한다") {
+            // 19:09~19:11 사이 19:10 주문 하나만 뺀다
+            val item = items(orders, soldOut(day.atTime(19, 9)), resumed(day.atTime(19, 11)), soldOut()).single()
+
+            item.soldOutAt shouldBe day.atTime(19, 9)
+            item.ordersBefore shouldBe 49
+            item.ordersBeforeWithMenu shouldBe 22
+            item.ordersAfter shouldBe 23
+            item.shortageQuantity shouldBe 8
+        }
+
+        it("품절 기록을 남기기 전의 날은 금액을 모른다") {
+            val firstRecorded = LocalDate.of(2026, 10, 10)
+
+            SoldOutCalculator.calculate(firstRecorded, orders, emptyList()).missedRevenue shouldBe 0
+            SoldOutCalculator.calculate(firstRecorded.minusDays(1), orders, emptyList()).missedRevenue shouldBe null
+        }
+
         it("품절이 없으면 0원이다") {
             SoldOutCalculator.calculate(day, orders, emptyList()) shouldBe SoldOutDayDto(day, 0, emptyList())
         }
@@ -199,17 +229,15 @@ class SoldOutCalculatorTest : DescribeSpec({
     describe("summarize") {
         val item = items(orders, soldOut()).single()
 
-        fun summary(vararg missedRevenues: Long?): SoldOutSummaryDto {
-            val items = missedRevenues.map { item.copy(missedRevenue = it) }
-            return SoldOutCalculator.summarize(SoldOutDayDto(day, null, items), orderCount = 72)
-        }
+        fun summary(missedRevenue: Long?, menuCount: Int = 1): SoldOutSummaryDto =
+            SoldOutCalculator.summarize(SoldOutDayDto(day, missedRevenue, List(menuCount) { item }), orderCount = 72)
 
         it("정확한 금액 대신 넘은 단계만 준다") {
             summary(129_536) shouldBe SoldOutSummaryDto(day, 1, 100_000, null)
         }
 
-        it("메뉴를 모두 더한 금액으로 단계를 정한다") {
-            summary(20_000, 10_000) shouldBe SoldOutSummaryDto(day, 2, 30_000, null)
+        it("단계를 딱 채우면 넘은 것으로 본다") {
+            summary(30_000, menuCount = 2) shouldBe SoldOutSummaryDto(day, 2, 30_000, null)
         }
 
         it("1만 원이 안 되면 금액이 없다") {
@@ -221,15 +249,12 @@ class SoldOutCalculatorTest : DescribeSpec({
         }
 
         it("모든 메뉴를 계산할 수 없으면 까닭을 준다") {
-            summary(null, null) shouldBe SoldOutSummaryDto(day, 2, null, UnavailableReason.NOT_ENOUGH_RECORDS)
-        }
-
-        it("일부만 계산할 수 있으면 그 금액으로 준다") {
-            summary(null, 50_000) shouldBe SoldOutSummaryDto(day, 2, 50_000, null)
+            summary(null, menuCount = 2) shouldBe
+                SoldOutSummaryDto(day, 2, null, UnavailableReason.NOT_ENOUGH_RECORDS)
         }
 
         it("품절이 없으면 0개다") {
-            summary() shouldBe SoldOutSummaryDto(day, 0, null, null)
+            summary(0, menuCount = 0) shouldBe SoldOutSummaryDto(day, 0, null, null)
         }
 
         it("주문이 없던 날이면 까닭을 준다") {

@@ -22,6 +22,9 @@ object SoldOutCalculator {
     // 비율을 그대로 쓰면 많이 팔리는 메뉴를 20%쯤 많게 잡는다
     private const val CORRECTION = 0.8
 
+    // 상품 상태를 바꾼 기록은 이 영업일부터 온전히 남아 있다. 그 전 날은 품절이 없었는지 알 수 없다
+    private val FIRST_RECORDED_DATE = LocalDate.of(2026, 10, 10)
+
     private val MISSED_REVENUE_STEPS =
         listOf(10_000, 30_000, 50_000, 100_000, 200_000, 300_000, 500_000)
 
@@ -33,30 +36,27 @@ object SoldOutCalculator {
         val sortedOrders = orders.sortedBy { it.createdAt }
         val items = statusLogs.groupBy { it.targetId }
             .mapNotNull { (productId, logs) -> itemOf(productId, sortedOrders, ProductStatusTimeline(logs)) }
-            .sortedWith(compareByDescending<SoldOutItemDto> { it.missedRevenue ?: -1 }.thenBy { it.soldOutAt })
-        val missedRevenues = items.mapNotNull { it.missedRevenue }
+            .sortedWith(compareByDescending<SoldOutItemDto> { it.missedRevenue ?: -1L }.thenBy { it.soldOutAt })
 
-        return SoldOutDayDto(
-            date = date,
-            missedRevenue = if (items.isNotEmpty() && missedRevenues.isEmpty()) null else missedRevenues.sum(),
-            items = items
-        )
+        return SoldOutDayDto(date = date, missedRevenue = missedRevenueOf(date, items), items = items)
     }
 
     /** 정확한 금액을 보내면 못 판 개수를 거꾸로 계산할 수 있어 넘은 단계만 준다. */
-    fun summarize(day: SoldOutDayDto, orderCount: Int): SoldOutSummaryDto {
-        val missedRevenues = day.items.mapNotNull { it.missedRevenue }
+    fun summarize(day: SoldOutDayDto, orderCount: Int) = SoldOutSummaryDto(
+        date = day.date,
+        soldOutMenuCount = day.items.size,
+        missedRevenueAtLeast = MISSED_REVENUE_STEPS.lastOrNull { it <= (day.missedRevenue ?: 0) },
+        unavailableReason = when {
+            orderCount == 0 -> UnavailableReason.NO_ORDERS
+            day.missedRevenue == null -> UnavailableReason.NOT_ENOUGH_RECORDS
+            else -> null
+        }
+    )
 
-        return SoldOutSummaryDto(
-            date = day.date,
-            soldOutMenuCount = day.items.size,
-            missedRevenueAtLeast = MISSED_REVENUE_STEPS.lastOrNull { it <= missedRevenues.sum() },
-            unavailableReason = when {
-                orderCount == 0 -> UnavailableReason.NO_ORDERS
-                day.items.isNotEmpty() && missedRevenues.isEmpty() -> UnavailableReason.NOT_ENOUGH_RECORDS
-                else -> null
-            }
-        )
+    private fun missedRevenueOf(date: LocalDate, items: List<SoldOutItemDto>): Long? {
+        val missedRevenues = items.mapNotNull { it.missedRevenue }
+        val unknown = date < FIRST_RECORDED_DATE || (items.isNotEmpty() && missedRevenues.isEmpty())
+        return if (unknown) null else missedRevenues.sum()
     }
 
     private fun itemOf(productId: Long, orders: List<Order>, timeline: ProductStatusTimeline): SoldOutItemDto? {
@@ -67,7 +67,9 @@ object SoldOutCalculator {
         val periods = timeline.soldOutPeriods().filter { period -> orders.any { it.createdAt!! in period } }
         val first = periods.firstOrNull() ?: return null
 
-        val before = orders.filter { it.createdAt!! < first.soldOutAt && timeline.isSellingAt(it.createdAt!!) }
+        // 일찍 잠깐 품절됐던 메뉴도 비율을 알 수 있게, 마지막 품절 전까지 팔고 있던 동안의 주문을 모두 본다
+        val lastSoldOutAt = periods.last().soldOutAt
+        val before = orders.filter { it.createdAt!! < lastSoldOutAt && timeline.isSellingAt(it.createdAt!!) }
         val beforeWithMenu = before.count { order -> order.orderProducts.any { it.productId == productId } }
         val after = orders.filter { order -> periods.any { order.createdAt!! in it } }
 
