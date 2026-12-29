@@ -62,4 +62,6 @@ class Workspace(
     var workspaceSetting: WorkspaceSetting,
     @Column(name = "og_image_url", length = 512)
     var ogImageUrl: String? = null,
+    /** 다른 주점과 비교할 때 이 주점을 뺄지. 빼 달라는 문의가 오면 SQL로 바꾼다. */
+    var excludedFromBenchmark: Boolean = false,
 ) : BaseEntity()
