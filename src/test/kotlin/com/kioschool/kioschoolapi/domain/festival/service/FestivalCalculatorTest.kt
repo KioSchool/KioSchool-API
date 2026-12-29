@@ -103,6 +103,21 @@ class FestivalCalculatorTest : DescribeSpec({
             phaseAt(emptyList(), orderTimes, may22.atTime(1, 18)) shouldBe FestivalPhase.ONGOING
             phaseAt(emptyList(), orderTimes, may22.atTime(1, 19)) shouldBe FestivalPhase.ENDED
         }
+
+        it("적은 축제 뒤에 더 영업한 날은 마지막 주문 뒤 24시간까지 진행 중이다") {
+            val planned = listOf(may20, may21, may22)
+            val orderTimes = orders(may23, 15)
+            val may24 = may23.plusDays(1)
+
+            phaseAt(planned, orderTimes, may24.atTime(19, 59)) shouldBe FestivalPhase.ONGOING
+            phaseAt(planned, orderTimes, may24.atTime(20, 0)) shouldBe FestivalPhase.ENDED
+        }
+
+        it("적은 마지막 날은 주문이 있어도 9시에 끝난다") {
+            val planned = listOf(may20, may21, may22)
+
+            phaseAt(planned, orders(may22, 1), may23.atTime(9, 0)) shouldBe FestivalPhase.ENDED
+        }
     }
 
     describe("FestivalSeason") {

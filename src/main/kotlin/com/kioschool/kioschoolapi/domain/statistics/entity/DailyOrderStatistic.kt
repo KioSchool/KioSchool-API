@@ -69,4 +69,9 @@ class DailyOrderStatistic(
     // 당일·전일 모두 주문이 없어 기본값뿐인 통계. 배치에서 만들지 않는다 (조회 시에는 HistoryStatisticsStrategy가 생성)
     fun isIdleDay(): Boolean =
         totalOrders == 0 && (previousDayComparison?.orderCountDifference ?: 0) == 0
+
+    companion object {
+        // 배치가 달력에서 자동으로 숨기는 기준. 이 이상인데 숨겨진 날은 사람이 숨긴 것이라, 축제 판정 기준과는 따로 둔다
+        const val MIN_ORDERS_FOR_CALENDAR = 15
+    }
 }

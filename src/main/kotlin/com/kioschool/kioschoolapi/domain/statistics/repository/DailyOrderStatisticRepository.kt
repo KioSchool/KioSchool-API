@@ -83,6 +83,19 @@ interface DailyOrderStatisticRepository : JpaRepository<DailyOrderStatistic, Lon
         @Param("since") since: LocalDate
     ): List<LocalDate>
 
+    @Query(
+        """
+        SELECT d.referenceDate FROM DailyOrderStatistic d
+        WHERE d.workspace.id = :workspaceId
+          AND d.excludedFromCalendar = true
+          AND d.totalOrders >= :minOrders
+    """
+    )
+    fun findManuallyExcludedDates(
+        @Param("workspaceId") workspaceId: Long,
+        @Param("minOrders") minOrders: Int
+    ): List<LocalDate>
+
     @Query("SELECT d.id FROM DailyOrderStatistic d WHERE d.totalOrders > 0 AND d.firstOrderAt IS NULL ORDER BY d.id")
     fun findIdsWithoutActivity(): List<Long>
 
