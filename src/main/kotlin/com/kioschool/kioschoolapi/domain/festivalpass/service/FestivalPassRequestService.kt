@@ -73,7 +73,8 @@ class FestivalPassRequestService(
     fun issue(requestId: Long, bankDepositorName: String, handledBy: String, now: LocalDateTime) {
         val request = findForHandling(requestId, FestivalPassRequestStatus.REQUESTED)
 
-        request.bankDepositorName = bankDepositorName
+        // 탈퇴한 계정의 사람 이름은 다시 남기지 않는다. 잠근 뒤에 읽어야 방금 끝난 탈퇴가 보인다
+        request.bankDepositorName = bankDepositorName.takeIf { request.user.withdrawnAt == null }
         request.handle(FestivalPassRequestStatus.ISSUED, handledBy, now)
         passRepository.saveAndFlush(
             FestivalPass(

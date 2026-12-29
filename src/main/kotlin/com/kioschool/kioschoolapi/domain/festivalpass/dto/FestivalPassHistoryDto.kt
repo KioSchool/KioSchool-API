@@ -20,6 +20,7 @@ data class FestivalPassHistoryRowDto(
     val requestedAt: LocalDateTime?,
     val status: FestivalPassHistoryStatus,
     val handledAt: LocalDateTime,
+    @field:LogMasked
     val handledBy: String,
     val reason: String?
 )

@@ -280,6 +280,20 @@ class FestivalPassRequestServiceTest : DescribeSpec({
             }
         }
 
+        // 탈퇴하며 지운 사람 이름이 뒤늦은 발급으로 다시 남으면 안 된다
+        it("탈퇴한 계정이면 통장 입금자 이름은 남기지 않고 발급한다") {
+            val owner = SampleEntity.userWithId(33L).apply { withdrawnAt = now.minusMinutes(5) }
+            val found = request(FestivalPassRequestStatus.REQUESTED, owner = owner)
+            every { requestRepository.findByIdForUpdate(77L) } returns found
+            val saved = savePass()
+
+            sut.issue(77L, "김하늘", "박운영", now)
+
+            found.bankDepositorName shouldBe null
+            found.status shouldBe FestivalPassRequestStatus.ISSUED
+            saved.captured.request shouldBe found
+        }
+
         it("입금 없음 상태에서는 바로 발급하지 못한다") {
             val found = found(FestivalPassRequestStatus.DEPOSIT_NOT_FOUND)
 
