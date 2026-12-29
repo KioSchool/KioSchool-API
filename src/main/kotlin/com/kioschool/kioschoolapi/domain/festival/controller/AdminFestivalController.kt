@@ -1,5 +1,6 @@
 package com.kioschool.kioschoolapi.domain.festival.controller
 
+import com.kioschool.kioschoolapi.domain.festival.dto.FestivalsDto
 import com.kioschool.kioschoolapi.domain.festival.dto.OperatingDaysDto
 import com.kioschool.kioschoolapi.domain.festival.dto.UpdateOperatingDaysRequestBody
 import com.kioschool.kioschoolapi.domain.festival.facade.FestivalFacade
@@ -11,14 +12,22 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
-@Tag(name = "Admin Festival Controller", description = "축제 날짜")
+@Tag(name = "Admin Festival Controller", description = "축제 날짜와 목록")
 @RestController
 @RequestMapping("/admin")
 class AdminFestivalController(
     private val festivalFacade: FestivalFacade
 ) {
+    @Operation(summary = "축제 목록 조회", description = "적은 날짜와 주문 기록으로 계산한 축제를 시작일순으로 반환합니다.")
+    @GetMapping("/festivals")
+    fun getFestivals(
+        @AdminUsername username: String,
+        @RequestParam workspaceId: Long
+    ): FestivalsDto = festivalFacade.getFestivals(username, workspaceId)
+
     @Operation(summary = "축제 날짜 조회", description = "운영자가 적은 날짜와 주문이 있던 날을 날짜순으로 반환합니다.")
     @GetMapping("/workspace/{workspaceId}/operating-days")
     fun getOperatingDays(

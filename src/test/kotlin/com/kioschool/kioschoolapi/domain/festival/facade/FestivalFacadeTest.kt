@@ -1,7 +1,9 @@
 package com.kioschool.kioschoolapi.domain.festival.facade
 
+import com.kioschool.kioschoolapi.domain.festival.dto.FestivalSource
 import com.kioschool.kioschoolapi.domain.festival.dto.OperatingDayDto
 import com.kioschool.kioschoolapi.domain.festival.service.WorkspaceOperatingDayService
+import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
 import com.kioschool.kioschoolapi.domain.statistics.entity.DailyOrderStatistic
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
@@ -22,7 +24,14 @@ class FestivalFacadeTest : DescribeSpec({
     val workspaceOperatingDayService = mockk<WorkspaceOperatingDayService>()
     val dailyOrderStatisticRepository = mockk<DailyOrderStatisticRepository>()
 
-    val sut = FestivalFacade(workspaceService, workspaceOperatingDayService, dailyOrderStatisticRepository)
+    val orderRepository = mockk<OrderRepository>()
+
+    val sut = FestivalFacade(
+        workspaceService,
+        workspaceOperatingDayService,
+        dailyOrderStatisticRepository,
+        orderRepository
+    )
 
     fun statistic(date: LocalDate, orders: Int, revenue: Long) = mockk<DailyOrderStatistic> {
         every { referenceDate } returns date
@@ -89,6 +98,46 @@ class FestivalFacadeTest : DescribeSpec({
             }
 
             verify(exactly = 0) { workspaceOperatingDayService.replaceNotStarted(any(), any(), any()) }
+        }
+    }
+
+    describe("getFestivals") {
+        val may20 = LocalDate.of(2027, 5, 20)
+
+        it("주문이 한 건도 없으면 숨긴 날을 읽지 않고 적은 날짜만으로 만든다") {
+            every { workspaceService.checkAccessible("admin", 1L) } just Runs
+            every { workspaceOperatingDayService.getDates(1L) } returns listOf(may20, may20.plusDays(1))
+            every { orderRepository.findValidOrderTimes(1L) } returns emptyList()
+
+            val festival = sut.getFestivals("admin", 1L).festivals.single()
+
+            festival.startDate shouldBe may20
+            festival.endDate shouldBe may20.plusDays(1)
+            festival.source shouldBe FestivalSource.PLANNED
+            verify(exactly = 0) {
+                dailyOrderStatisticRepository.findExcludedDatesByWorkspaceIdSince(any(), any())
+            }
+        }
+
+        it("가장 이른 주문의 영업일부터 숨긴 날을 읽어 뺀다") {
+            every { workspaceService.checkAccessible("admin", 1L) } just Runs
+            every { workspaceOperatingDayService.getDates(1L) } returns emptyList()
+            every { orderRepository.findValidOrderTimes(1L) } returns
+                List(15) { may20.plusDays(2).atTime(20, 0) } + List(15) { may20.plusDays(1).atTime(1, 19) }
+            every {
+                dailyOrderStatisticRepository.findExcludedDatesByWorkspaceIdSince(1L, may20)
+            } returns listOf(may20)
+
+            sut.getFestivals("admin", 1L).festivals.map { it.startDate } shouldBe listOf(may20.plusDays(2))
+        }
+
+        it("접근할 수 없는 주점이면 주문을 읽지 않는다") {
+            every { workspaceService.checkAccessible("admin", 1L) } throws
+                CustomException(ErrorCode.WORKSPACE_INACCESSIBLE)
+
+            shouldThrow<CustomException> { sut.getFestivals("admin", 1L) }
+
+            verify(exactly = 0) { orderRepository.findValidOrderTimes(any()) }
         }
     }
 })
