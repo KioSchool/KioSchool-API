@@ -7,6 +7,9 @@ import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkGroupDto
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkMetricDto
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkMetricsDto
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkTarget
+import com.kioschool.kioschoolapi.domain.benchmark.dto.DailySalesDto
+import com.kioschool.kioschoolapi.domain.benchmark.dto.DailySalesRangeDto
+import com.kioschool.kioschoolapi.domain.benchmark.dto.DailySalesRowDto
 import com.kioschool.kioschoolapi.domain.benchmark.enums.BenchmarkGroupCode
 import com.kioschool.kioschoolapi.domain.benchmark.enums.BenchmarkMetric
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
@@ -15,11 +18,14 @@ import com.kioschool.kioschoolapi.domain.workspace.repository.WorkspaceTableRepo
 import com.kioschool.kioschoolapi.global.common.enums.UnavailableReason
 import com.kioschool.kioschoolapi.global.common.util.BusinessDay
 import com.kioschool.kioschoolapi.global.common.util.BusinessPeriod
+import com.kioschool.kioschoolapi.global.common.util.median
+import com.kioschool.kioschoolapi.global.common.util.quantile
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlin.math.roundToLong
 
 @Service
 class BenchmarkService(
@@ -89,6 +95,42 @@ class BenchmarkService(
 
     fun getAllTime(workspace: Workspace): BenchmarkGroup = BenchmarkGrouping.allTime(findDays(), targetOf(workspace))
 
+    /** 테이블 수마다 비슷한 주점이 보통 하루에 얼마나 팔았는지. 우리 기록은 넣지 않는다. */
+    fun getDailySales(workspace: Workspace, tableCounts: List<Int>, today: LocalDate): DailySalesDto {
+        if (tableCounts.size > MAX_TABLE_COUNT_ROWS || tableCounts.any { it !in 1..MAX_TABLE_COUNT }) {
+            throw CustomException(ErrorCode.INVALID_INPUT, "테이블 수는 1~300개로 20개까지 보낼 수 있습니다.")
+        }
+
+        val days = findDays().filter { it.workspaceId != workspace.id }
+        val madeTableCounts = findMadeTableCounts()
+        return DailySalesDto(
+            tableCounts.ifEmpty { listOf(workspace.tableCount) }.distinct().map { tableCount ->
+                val target = targetOf(workspace).copy(tableCount = tableCount)
+                toDailySalesRow(
+                    tableCount, BenchmarkGrouping.similarTablesOnly(days, target, madeTableCounts, today), workspace.id
+                )
+            }
+        )
+    }
+
+    private fun toDailySalesRow(tableCount: Int, group: BenchmarkGroup, workspaceId: Long): DailySalesRowDto {
+        if (!group.hasEnoughWorkspaces) {
+            return DailySalesRowDto(tableCount, group.workspaceCount, null, null, UnavailableReason.NOT_ENOUGH_PEERS)
+        }
+        val workspaces = group.daysByOtherWorkspace(workspaceId)
+        return DailySalesRowDto(
+            tableCount = tableCount,
+            workspaceCount = group.workspaceCount,
+            revenue = rangeOf(workspaces.map { days -> days.map { it.totalRevenue }.average() }),
+            orders = rangeOf(workspaces.map { days -> days.map { it.totalOrders }.average() }),
+            unavailableReason = null
+        )
+    }
+
+    private fun rangeOf(values: List<Double>) = DailySalesRangeDto(
+        values.quantile(0.25).roundToLong(), values.median().roundToLong(), values.quantile(0.75).roundToLong()
+    )
+
     private fun targetOf(workspace: Workspace) =
         BenchmarkTarget(workspace.id, workspace.owner.id, workspace.tableCount)
 
@@ -122,7 +164,9 @@ class BenchmarkService(
     )
 
     companion object {
-        private const val MIN_ORDERS_PER_DAY = 15
+        const val MIN_ORDERS_PER_DAY = 15
         private const val STATISTIC_DELAY_MINUTES = 10L
+        private const val MAX_TABLE_COUNT = 300
+        private const val MAX_TABLE_COUNT_ROWS = 20
     }
 }

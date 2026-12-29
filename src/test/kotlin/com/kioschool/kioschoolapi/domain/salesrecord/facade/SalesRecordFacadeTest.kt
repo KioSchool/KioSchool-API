@@ -3,6 +3,10 @@ package com.kioschool.kioschoolapi.domain.salesrecord.facade
 import com.kioschool.kioschoolapi.domain.festivalpass.facade.FestivalPassGate
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.HalfHourlyMenuSalesDto
+import com.kioschool.kioschoolapi.domain.menuname.enums.MenuKind
+import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameDictionary
+import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameService
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSaleDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSalesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutSummaryDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutsDto
@@ -24,7 +28,11 @@ class SalesRecordFacadeTest : DescribeSpec({
     val workspaceService = mockk<WorkspaceService>()
     val festivalPassService = mockk<FestivalPassService>()
     val salesRecordService = mockk<SalesRecordService>()
-    val sut = SalesRecordFacade(workspaceService, FestivalPassGate(userService, workspaceService, festivalPassService), salesRecordService)
+    val menuNameService = mockk<MenuNameService>()
+    val sut = SalesRecordFacade(
+        workspaceService, FestivalPassGate(userService, workspaceService, festivalPassService), salesRecordService,
+        menuNameService
+    )
 
     val date = LocalDate.of(2027, 5, 20)
     val user = SampleEntity.user
@@ -60,10 +68,21 @@ class SalesRecordFacadeTest : DescribeSpec({
         it("패스가 없어도 준다") {
             val sales = MenuSalesDto(0, emptyList())
             every { salesRecordService.getMenuSales(1L, BusinessPeriod(date, date.plusDays(1))) } returns sales
+            every { menuNameService.getDictionary(emptyList()) } returns MenuNameDictionary(emptyList())
 
             sut.getMenuSales("admin", 1L, date, date.plusDays(1)) shouldBe sales
 
             verify { festivalPassService wasNot Called }
+        }
+
+        it("음식인지 음료인지 자리 값인지 붙여 준다. 모르는 이름은 비워 둔다") {
+            fun menu(name: String) = MenuSaleDto(11, name, 5_000, 5_000, 1, 5_000, emptyList())
+            val names = listOf("두부김치", "콜라", "입장료", "별밤")
+            every { salesRecordService.getMenuSales(1L, any()) } returns MenuSalesDto(4, names.map(::menu))
+            every { menuNameService.getDictionary(names) } returns MenuNameDictionary(emptyList())
+
+            sut.getMenuSales("admin", 1L, date, date).menus.map { it.kind } shouldBe
+                listOf(MenuKind.FOOD, MenuKind.DRINK, MenuKind.ENTRY_FEE, null)
         }
     }
 

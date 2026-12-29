@@ -123,7 +123,8 @@ class BenchmarkDayRepositoryTest : DescribeSpec({
             firstOrderAt = firstOrderAt,
             lastOrderAt = lastOrderAt,
             stayMinutesMedian = 63,
-            servingMinutesMedian = 7
+            servingMinutesMedian = 7,
+            soldMenuCount = 11
         )
     )
 
@@ -144,7 +145,8 @@ class BenchmarkDayRepositoryTest : DescribeSpec({
                         firstOrderAt = date.atTime(18, 46),
                         lastOrderAt = date.atTime(23, 35),
                         stayMinutes = 63,
-                        servingMinutes = 7
+                        servingMinutes = 7,
+                        soldMenuCount = 11
                     )
                 )
         }

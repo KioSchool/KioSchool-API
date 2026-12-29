@@ -3,6 +3,8 @@ package com.kioschool.kioschoolapi.domain.benchmark.service
 import com.kioschool.kioschoolapi.domain.benchmark.benchmarkDay
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkDay
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkGroupDto
+import com.kioschool.kioschoolapi.domain.benchmark.dto.DailySalesRangeDto
+import com.kioschool.kioschoolapi.domain.benchmark.dto.DailySalesRowDto
 import com.kioschool.kioschoolapi.domain.benchmark.enums.BenchmarkGroupCode
 import com.kioschool.kioschoolapi.domain.benchmark.enums.BenchmarkMetric
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
@@ -49,6 +51,64 @@ class BenchmarkServiceTest : DescribeSpec({
 
     fun sameDay(date: LocalDate, now: LocalDateTime) =
         sut.getAvailability(workspace, date, now).groups.single { it.group == BenchmarkGroupCode.SAME_DAY }
+
+    describe("getDailySales") {
+        val today = LocalDate.of(2027, 5, 21)
+        val secondDay = lastFall.plusDays(1)
+
+        fun givenSales(tableCount: Int = 25) {
+            // 101번 주점은 하루 평균 100만 원 50건, 102번은 110만 원 51건, ...
+            givenDays(
+                others.flatMapIndexed { index, id ->
+                    listOf(
+                        benchmarkDay(id, lastFall, totalOrders = 40 + index, totalRevenue = 800_000L + index * 100_000),
+                        benchmarkDay(id, secondDay, totalOrders = 60 + index, totalRevenue = 1_200_000L + index * 100_000)
+                    )
+                } + benchmarkDay(1, lastFall, totalOrders = 900, totalRevenue = 90_000_000)
+            )
+            every { tableRepository.countByEachWorkspace() } returns others.map { WorkspaceTableCount(it, tableCount.toLong()) }
+        }
+
+        it("테이블 수가 비슷한 주점의 하루 평균 매출과 주문 수를 범위로 준다. 우리 기록은 넣지 않는다") {
+            givenSales()
+
+            sut.getDailySales(workspace, listOf(25), today).rows shouldBe listOf(
+                DailySalesRowDto(
+                    tableCount = 25,
+                    workspaceCount = 12,
+                    revenue = DailySalesRangeDto(p25 = 1_275_000, median = 1_550_000, p75 = 1_825_000),
+                    orders = DailySalesRangeDto(p25 = 53, median = 56, p75 = 58),
+                    unavailableReason = null
+                )
+            )
+        }
+
+        it("테이블 수를 안 보내면 우리 테이블 수로 준다") {
+            givenSales()
+
+            sut.getDailySales(workspace, emptyList(), today).rows.map { it.tableCount } shouldBe listOf(25)
+        }
+
+        it("비슷한 주점이 모자라면 모든 주점 값으로 대신하지 않고 비워 둔다") {
+            givenSales()
+
+            sut.getDailySales(workspace, listOf(25, 60), today).rows.last() shouldBe
+                DailySalesRowDto(60, 0, null, null, UnavailableReason.NOT_ENOUGH_PEERS)
+        }
+
+        it("같은 테이블 수를 두 번 보내면 한 번만 준다") {
+            givenSales()
+
+            sut.getDailySales(workspace, listOf(30, 25, 30), today).rows.map { it.tableCount } shouldBe listOf(30, 25)
+        }
+
+        it("0개나 너무 많은 테이블 수, 너무 많은 줄은 받지 않는다") {
+            listOf(listOf(0), listOf(301), (1..21).toList()).forEach { tableCounts ->
+                shouldThrow<CustomException> { sut.getDailySales(workspace, tableCounts, today) }
+                    .errorCode shouldBe ErrorCode.INVALID_INPUT
+            }
+        }
+    }
 
     describe("getAvailability") {
         it("같은 날, 비슷한 테이블 수, 역대 순으로 준다") {

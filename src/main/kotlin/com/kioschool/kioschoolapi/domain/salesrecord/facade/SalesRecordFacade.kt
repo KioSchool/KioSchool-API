@@ -1,6 +1,7 @@
 package com.kioschool.kioschoolapi.domain.salesrecord.facade
 
 import com.kioschool.kioschoolapi.domain.festivalpass.facade.FestivalPassGate
+import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameService
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.HalfHourlyMenuSalesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSalesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutSummaryDto
@@ -15,11 +16,14 @@ import java.time.LocalDate
 class SalesRecordFacade(
     private val workspaceService: WorkspaceService,
     private val festivalPassGate: FestivalPassGate,
-    private val salesRecordService: SalesRecordService
+    private val salesRecordService: SalesRecordService,
+    private val menuNameService: MenuNameService
 ) {
     fun getMenuSales(username: String, workspaceId: Long, startDate: LocalDate, endDate: LocalDate): MenuSalesDto {
         workspaceService.checkAccessible(username, workspaceId)
-        return salesRecordService.getMenuSales(workspaceId, BusinessPeriod(startDate, endDate))
+        val sales = salesRecordService.getMenuSales(workspaceId, BusinessPeriod(startDate, endDate))
+        val dictionary = menuNameService.getDictionary(sales.menus.map { it.name })
+        return sales.copy(menus = sales.menus.map { it.copy(kind = dictionary.find(it.name)?.kind) })
     }
 
     fun getHalfHourlyMenuSales(username: String, workspaceId: Long, date: LocalDate): HalfHourlyMenuSalesDto {
