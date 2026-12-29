@@ -197,6 +197,7 @@ class SuperAdminFestivalPassFacadeTest : DescribeSpec({
             val result = sut.getRequests(FestivalPassRequestStatus.REQUESTED)
 
             result.map { it.id } shouldBe listOf(11L, 12L, 13L)
+            result.map { it.season } shouldBe List(3) { "2027-SPRING" }
             result[0].ownerName shouldBe owner.name
             result[0].workspace shouldBe FestivalPassWorkspaceDto(207L, "컴공 주점")
             result[0].festival shouldBe FestivalPosition(FestivalPhase.ONGOING, 1, null)

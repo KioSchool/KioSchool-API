@@ -90,7 +90,7 @@ class FestivalPassNotificationListenerTest : DescribeSpec({
         val content = """
             |공대 주점 (ID 207)
             |보내는 사람 K207 · 4,900원
-            |운영진 김하늘 · 12:12에 요청
+            |운영진 김하늘 · 5/10 12:12에 요청
             |확인하러 가기: https://kio-school.com/super-admin/festival-pass
         """.trimMargin()
 

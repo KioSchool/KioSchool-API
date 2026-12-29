@@ -79,6 +79,7 @@ class SuperAdminFestivalPassFacade(
         return requests.map {
             PendingDepositDto(
                 id = it.id,
+                season = it.season.code,
                 workspace = FestivalPassWorkspaceDto(it.workspaceId, it.workspaceName),
                 ownerName = it.user.name,
                 amount = it.amount,

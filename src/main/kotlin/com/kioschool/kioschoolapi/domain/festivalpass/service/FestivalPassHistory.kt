@@ -49,7 +49,8 @@ object FestivalPassHistory {
         if (keyword.isEmpty()) return rows
 
         val exactName = ID_LIKE.matches(keyword)
-        val workspaceId = keyword.toLongOrNull()
+        // 무료 발급에는 입금자 이름이 없어서 K490도 주점 ID로 찾아야 나온다
+        val workspaceId = if (exactName) keyword.trimStart('K', 'k').toLongOrNull() else null
 
         return rows.filter { row ->
             row.workspace.name.contains(keyword, ignoreCase = true) ||
@@ -64,6 +65,7 @@ object FestivalPassHistory {
     private fun rowOf(request: FestivalPassRequest, passId: Long?) = FestivalPassHistoryRowDto(
         requestId = request.id,
         passId = passId,
+        season = request.season.code,
         workspace = FestivalPassWorkspaceDto(request.workspaceId, request.workspaceName),
         ownerName = request.user.name,
         amount = request.amount,
@@ -89,6 +91,7 @@ object FestivalPassHistory {
         return FestivalPassHistoryRowDto(
             requestId = null,
             passId = pass.id,
+            season = pass.season.code,
             workspace = FestivalPassWorkspaceDto(pass.workspaceId, pass.workspaceName),
             ownerName = pass.user.name,
             amount = 0,

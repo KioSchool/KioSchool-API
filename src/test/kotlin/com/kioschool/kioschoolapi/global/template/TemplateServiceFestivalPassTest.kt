@@ -71,6 +71,25 @@ class TemplateServiceFestivalPassTest : DescribeSpec({
             html shouldNotContain "<table"
         }
 
+        it("이름을 다시 적었으면 두 이름을 알리고 다시 확인해 달라고 한다") {
+            val html = sut.getFestivalPassEmailTemplate(
+                event(FestivalPassMailType.DEPOSIT_NOT_FOUND).copy(reportedDepositorName = "김하늘")
+            )
+
+            html shouldContain
+                "K207 또는 김하늘 이름으로 들어온 4,900원이 아직 없습니다. 이미 보냈다면 축제 패스 화면에서 입금한 이름을 다시 확인해 주시기 바랍니다. " +
+                "아직 보내지 않았다면 QR을 다시 볼 수 있습니다."
+        }
+
+        it("다시 적은 이름도 이스케이프한다") {
+            val html = sut.getFestivalPassEmailTemplate(
+                event(FestivalPassMailType.DEPOSIT_NOT_FOUND).copy(reportedDepositorName = "<b>")
+            )
+
+            html shouldContain "K207 또는 &lt;b&gt; 이름으로"
+            html shouldNotContain "<b>"
+        }
+
         it("환불") {
             val html = sut.getFestivalPassEmailTemplate(event(FestivalPassMailType.REFUNDED))
 

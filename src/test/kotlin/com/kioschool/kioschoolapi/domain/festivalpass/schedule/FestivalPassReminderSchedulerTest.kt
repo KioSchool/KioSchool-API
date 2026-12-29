@@ -20,7 +20,7 @@ class FestivalPassReminderSchedulerTest : DescribeSpec({
 
     val noon = requestAt(11L, LocalDateTime.of(2027, 5, 10, 12, 12))
 
-    beforeTest { every { requestService.claimReminder(any(), any()) } returns true }
+    beforeTest { every { requestService.claimReminder(any(), any(), any()) } returns true }
 
     afterTest { clearAllMocks() }
 
@@ -31,13 +31,13 @@ class FestivalPassReminderSchedulerTest : DescribeSpec({
 
             sut.remind(now)
 
-            verify(exactly = 1) { requestService.claimReminder(11L, now) }
+            verify(exactly = 1) { requestService.claimReminder(11L, now, now.minusMinutes(40)) }
             verify(exactly = 1) { discordService.sendFestivalPassReminder(noon) }
         }
 
         it("다른 서버가 먼저 잡았으면 알리지 않는다") {
             every { requestRepository.findAllNotReminded(any()) } returns listOf(noon)
-            every { requestService.claimReminder(11L, any()) } returns false
+            every { requestService.claimReminder(11L, any(), any()) } returns false
 
             sut.remind(LocalDateTime.of(2027, 5, 10, 12, 55))
 
@@ -50,7 +50,7 @@ class FestivalPassReminderSchedulerTest : DescribeSpec({
 
             sut.remind(LocalDateTime.of(2027, 5, 11, 2, 0))
 
-            verify(exactly = 0) { requestService.claimReminder(any(), any()) }
+            verify(exactly = 0) { requestService.claimReminder(any(), any(), any()) }
             verify(exactly = 0) { discordService.sendFestivalPassReminder(any()) }
 
             sut.remind(LocalDateTime.of(2027, 5, 11, 9, 30))

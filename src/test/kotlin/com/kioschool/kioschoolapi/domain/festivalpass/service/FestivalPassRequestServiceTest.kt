@@ -197,6 +197,41 @@ class FestivalPassRequestServiceTest : DescribeSpec({
             verify(exactly = 1) { eventPublisher.publishEvent(FestivalPassRequestSubmittedEvent(77L, true)) }
         }
 
+        it("같은 이름을 1분 안에 또 보내면 한 번만 알린다") {
+            val found = request(FestivalPassRequestStatus.REQUESTED)
+            every { requestRepository.findByIdForUpdate(77L) } returns found
+
+            sut.reportDepositorName(user, 77L, "김하늘", now)
+            sut.reportDepositorName(user, 77L, "김하늘", now.plusSeconds(59))
+
+            found.lastSubmittedAt shouldBe now
+            verify(exactly = 1) { eventPublisher.publishEvent(FestivalPassRequestSubmittedEvent(77L, true)) }
+        }
+
+        it("1분 안이어도 다른 이름이면 다시 알린다") {
+            val found = request(FestivalPassRequestStatus.REQUESTED)
+            every { requestRepository.findByIdForUpdate(77L) } returns found
+
+            sut.reportDepositorName(user, 77L, "김하늘", now)
+            sut.reportDepositorName(user, 77L, "박바다", now.plusSeconds(59))
+
+            found.reportedDepositorName shouldBe "박바다"
+            found.lastSubmittedAt shouldBe now.plusSeconds(59)
+            verify(exactly = 2) { eventPublisher.publishEvent(FestivalPassRequestSubmittedEvent(77L, true)) }
+        }
+
+        it("입금 없음이면 같은 이름을 1분 안에 보내도 다시 확인 중이 된다") {
+            val found = request(FestivalPassRequestStatus.DEPOSIT_NOT_FOUND, now.minusSeconds(10))
+                .apply { reportedDepositorName = "김하늘" }
+            every { requestRepository.findByIdForUpdate(77L) } returns found
+
+            sut.reportDepositorName(user, 77L, "김하늘", now)
+
+            found.status shouldBe FestivalPassRequestStatus.REQUESTED
+            found.lastSubmittedAt shouldBe now
+            verify(exactly = 1) { eventPublisher.publishEvent(FestivalPassRequestSubmittedEvent(77L, true)) }
+        }
+
         it("남의 요청이면 없는 것으로 본다") {
             val found = request(FestivalPassRequestStatus.DEPOSIT_NOT_FOUND, owner = stranger)
             every { requestRepository.findByIdForUpdate(77L) } returns found
@@ -250,8 +285,15 @@ class FestivalPassRequestServiceTest : DescribeSpec({
         issuedBy = "이키오"
     ).apply { setId(91L) }
 
-    fun mail(type: FestivalPassMailType, workspaceId: Long, amount: Int, depositorName: String?) =
-        FestivalPassMailEvent(type, 31L, workspaceId, amount, depositorName, LocalDate.of(2027, 6, 30))
+    fun mail(
+        type: FestivalPassMailType,
+        workspaceId: Long,
+        amount: Int,
+        depositorName: String?,
+        reportedDepositorName: String? = null
+    ) = FestivalPassMailEvent(
+        type, 31L, workspaceId, amount, depositorName, LocalDate.of(2027, 6, 30), reportedDepositorName
+    )
 
     describe("issue") {
         it("발급하면 요청을 닫고 패스를 만든다") {
@@ -346,6 +388,32 @@ class FestivalPassRequestServiceTest : DescribeSpec({
             found.handledReason shouldBe null
             verify(exactly = 1) {
                 eventPublisher.publishEvent(mail(FestivalPassMailType.DEPOSIT_NOT_FOUND, 207L, 4500, "K207"))
+            }
+        }
+    }
+
+    describe("다시 적은 이름과 메일") {
+        it("입금 없음 메일에는 다시 적은 이름을 싣는다") {
+            found(FestivalPassRequestStatus.REQUESTED).reportedDepositorName = "김하늘"
+
+            sut.markDepositNotFound(77L, "박운영", now)
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(mail(FestivalPassMailType.DEPOSIT_NOT_FOUND, 207L, 4500, "K207", "김하늘"))
+            }
+        }
+
+        it("발급과 환불 메일에는 싣지 않는다") {
+            found(FestivalPassRequestStatus.REQUESTED).reportedDepositorName = "김하늘"
+            savePass()
+            sut.issue(77L, "김하늘", "박운영", now)
+
+            found(FestivalPassRequestStatus.REQUESTED).reportedDepositorName = "김하늘"
+            sut.refund(77L, "중복 입금", "박운영", now)
+
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(mail(FestivalPassMailType.ISSUED, 207L, 4500, "K207"))
+                eventPublisher.publishEvent(mail(FestivalPassMailType.REFUNDED, 207L, 4500, "K207"))
             }
         }
     }

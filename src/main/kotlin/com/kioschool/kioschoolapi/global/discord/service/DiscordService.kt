@@ -151,7 +151,7 @@ class DiscordService(
             """## [$title]
             |${request.workspaceName} (ID ${request.workspaceId})
             |보내는 사람 ${request.depositorName} · $amount
-            |운영진 ${request.user.name} · ${request.requestedAt.format(TIME_FORMAT)}에 요청
+            |운영진 ${request.user.name} · ${request.requestedAt.format(REQUESTED_AT_FORMAT)}에 요청
             |확인하러 가기: $baseUrl/super-admin/festival-pass
             """.trimMargin()
 
@@ -163,6 +163,6 @@ class DiscordService(
     }
 
     companion object {
-        private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
+        private val REQUESTED_AT_FORMAT = DateTimeFormatter.ofPattern("M/d HH:mm")
     }
 }

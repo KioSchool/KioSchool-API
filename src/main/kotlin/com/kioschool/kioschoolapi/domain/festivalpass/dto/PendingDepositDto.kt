@@ -9,6 +9,7 @@ data class FestivalPassWorkspaceDto(val id: Long, val name: String)
 
 data class PendingDepositDto(
     val id: Long,
+    val season: String,
     val workspace: FestivalPassWorkspaceDto,
     @field:LogMasked
     val ownerName: String,

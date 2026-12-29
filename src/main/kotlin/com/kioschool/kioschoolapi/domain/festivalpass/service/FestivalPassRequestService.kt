@@ -64,6 +64,11 @@ class FestivalPassRequestService(
             throw CustomException(ErrorCode.FESTIVAL_PASS_REQUEST_ALREADY_HANDLED)
         }
 
+        val tappedTwice = request.status == FestivalPassRequestStatus.REQUESTED &&
+            request.reportedDepositorName == name &&
+            Duration.between(request.lastSubmittedAt, now) < DOUBLE_TAP_WINDOW
+        if (tappedTwice) return
+
         request.reportedDepositorName = name
         markRequested(request, now)
         eventPublisher.publishEvent(FestivalPassRequestSubmittedEvent(request.id, renamed = true))
@@ -120,8 +125,8 @@ class FestivalPassRequestService(
 
     /** 재알림을 보낼 차례를 잡는다. 잡은 쪽만 true를 받는다. */
     @Transactional
-    fun claimReminder(requestId: Long, now: LocalDateTime): Boolean =
-        requestRepository.markReminded(requestId, now) == 1
+    fun claimReminder(requestId: Long, now: LocalDateTime, submittedBefore: LocalDateTime): Boolean =
+        requestRepository.markReminded(requestId, now, submittedBefore) == 1
 
     /** 입금 요청 없이 패스만 만들고 패스 ID를 준다. */
     @Transactional
@@ -225,7 +230,9 @@ class FestivalPassRequestService(
                 workspaceId = request.workspaceId,
                 amount = request.amount,
                 depositorName = request.depositorName,
-                expiresOn = request.season.endsOn
+                expiresOn = request.season.endsOn,
+                reportedDepositorName = request.reportedDepositorName
+                    .takeIf { type == FestivalPassMailType.DEPOSIT_NOT_FOUND }
             )
         )
     }

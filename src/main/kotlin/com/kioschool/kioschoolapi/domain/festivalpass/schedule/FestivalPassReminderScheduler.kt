@@ -22,12 +22,14 @@ class FestivalPassReminderScheduler(
     fun remind() = remind(LocalDateTime.now())
 
     fun remind(now: LocalDateTime) {
-        requestRepository.findAllNotReminded(now.minusMinutes(REMIND_AFTER_MINUTES))
+        val submittedBefore = now.minusMinutes(REMIND_AFTER_MINUTES)
+
+        requestRepository.findAllNotReminded(submittedBefore)
             .filter { WaitingTime.minutesBetween(it.lastSubmittedAt, now) >= REMIND_AFTER_MINUTES }
             .forEach { request ->
                 runCatching {
                     // 서버 두 대가 같이 떠 있어도 먼저 잡은 쪽만 보낸다
-                    if (requestService.claimReminder(request.id, now)) {
+                    if (requestService.claimReminder(request.id, now, submittedBefore)) {
                         discordService.sendFestivalPassReminder(request)
                     }
                 }.onFailure { log.error("Reminder failed for festivalPassRequestId={}", request.id, it) }

@@ -42,14 +42,22 @@ data class FestivalPassMailCopy(
                     buttonLabel = ISSUED_BUTTON
                 )
 
-                FestivalPassMailType.DEPOSIT_NOT_FOUND -> FestivalPassMailCopy(
-                    subject = "${SUBJECT_PREFIX}입금을 확인하지 못했습니다",
-                    heading = "입금을 확인하지 못했습니다",
-                    body = "${requireNotNull(event.depositorName)} 이름으로 들어온 ${amount}이 아직 없습니다. " +
-                        "이미 보냈다면 축제 패스 화면에서 입금한 이름을 알려 주시기 바랍니다. " +
-                        "아직 보내지 않았다면 QR을 다시 볼 수 있습니다.",
-                    buttonLabel = "축제 패스로 가기"
-                )
+                FestivalPassMailType.DEPOSIT_NOT_FOUND -> {
+                    val depositorName = requireNotNull(event.depositorName)
+                    val reported = event.reportedDepositorName
+                    val names = if (reported == null) depositorName else "$depositorName 또는 $reported"
+                    // 이미 이름을 적은 사람에게는 알려 달라고 하지 않고 다시 확인해 달라고 한다
+                    val ask = if (reported == null) "알려" else "다시 확인해"
+
+                    FestivalPassMailCopy(
+                        subject = "${SUBJECT_PREFIX}입금을 확인하지 못했습니다",
+                        heading = "입금을 확인하지 못했습니다",
+                        body = "$names 이름으로 들어온 ${amount}이 아직 없습니다. " +
+                            "이미 보냈다면 축제 패스 화면에서 입금한 이름을 $ask 주시기 바랍니다. " +
+                            "아직 보내지 않았다면 QR을 다시 볼 수 있습니다.",
+                        buttonLabel = "축제 패스로 가기"
+                    )
+                }
 
                 FestivalPassMailType.REFUNDED -> FestivalPassMailCopy(
                     subject = "${SUBJECT_PREFIX}축제 패스 값을 돌려드렸습니다",

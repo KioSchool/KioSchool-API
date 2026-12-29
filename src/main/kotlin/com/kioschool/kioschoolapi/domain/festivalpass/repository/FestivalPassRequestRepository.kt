@@ -37,10 +37,13 @@ interface FestivalPassRequestRepository : JpaRepository<FestivalPassRequest, Lon
     fun findAllByUserId(@Param("userId") userId: Long): List<FestivalPassRequest>
 
     /** 처음 요청한 순서로 준다. */
-    @Query("select r from FestivalPassRequest r join fetch r.user where r.status = :status order by r.requestedAt")
+    @Query(
+        "select r from FestivalPassRequest r join fetch r.user join fetch r.season " +
+            "where r.status = :status order by r.requestedAt"
+    )
     fun findAllByStatusWithUser(@Param("status") status: FestivalPassRequestStatus): List<FestivalPassRequest>
 
-    @Query("select r from FestivalPassRequest r join fetch r.user")
+    @Query("select r from FestivalPassRequest r join fetch r.user join fetch r.season")
     fun findAllWithUser(): List<FestivalPassRequest>
 
     @Query("select r from FestivalPassRequest r join fetch r.user where r.season.id = :seasonId")
@@ -58,9 +61,13 @@ interface FestivalPassRequestRepository : JpaRepository<FestivalPassRequest, Lon
     @Query(
         "update FestivalPassRequest r set r.remindedAt = :now where r.id = :id " +
             "and r.status = com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestStatus.REQUESTED " +
-            "and r.remindedAt is null"
+            "and r.remindedAt is null and r.lastSubmittedAt <= :submittedBefore"
     )
-    fun markReminded(@Param("id") id: Long, @Param("now") now: LocalDateTime): Int
+    fun markReminded(
+        @Param("id") id: Long,
+        @Param("now") now: LocalDateTime,
+        @Param("submittedBefore") submittedBefore: LocalDateTime
+    ): Int
 
     fun findFirstByUserIdAndSeasonIdAndStatusIn(
         userId: Long,

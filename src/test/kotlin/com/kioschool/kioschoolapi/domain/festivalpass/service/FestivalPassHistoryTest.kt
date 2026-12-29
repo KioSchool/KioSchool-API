@@ -26,6 +26,7 @@ class FestivalPassHistoryTest : DescribeSpec({
             )
             rows.map { it.requestId } shouldBe listOf(11L, null, 12L)
             rows.map { it.passId } shouldBe listOf(21L, 22L, null)
+            rows.map { it.season } shouldBe List(3) { "2027-SPRING" }
             rows[1].amount shouldBe 0
             rows[1].reason shouldBe "행사 지원"
         }
@@ -60,6 +61,19 @@ class FestivalPassHistoryTest : DescribeSpec({
         fun search(keyword: String) =
             FestivalPassHistory.build(listOf(of88, of188), emptyList(), null, keyword, 0, 20)
                 .rows.content.map { it.workspace.id }
+
+        it("무료 발급은 K를 붙인 주점 번호로도 찾는다") {
+            val free = fixturePass(22L, workspaceId = 490L)
+
+            fun found(keyword: String) =
+                FestivalPassHistory.build(emptyList(), listOf(free), null, keyword, 0, 20)
+                    .rows.content.map { it.workspace.id }
+
+            found("490") shouldBe listOf(490L)
+            found("K490") shouldBe listOf(490L)
+            found("k490") shouldBe listOf(490L)
+            found("K49") shouldBe emptyList()
+        }
 
         it("주점 ID로 찾으면 그 주점만 나온다") {
             search("88") shouldBe listOf(88L)

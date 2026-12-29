@@ -8,6 +8,7 @@ import java.time.LocalDateTime
 data class FestivalPassHistoryRowDto(
     val requestId: Long?,
     val passId: Long?,
+    val season: String,
     val workspace: FestivalPassWorkspaceDto,
     @field:LogMasked
     val ownerName: String,
