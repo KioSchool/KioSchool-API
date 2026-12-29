@@ -168,6 +168,9 @@ class StatisticsCalculator(
         referenceDate: LocalDate,
         orders: List<Order>
     ): Map<Long, LocalDateTime> {
+        val servedOrders = orders.filter { it.status == OrderStatus.SERVED }
+        if (servedOrders.isEmpty()) return emptyMap()
+
         // 마감 직전 주문은 영업일이 끝난 뒤에 나갈 수 있다. 기록이 오름차순이라 마지막 값이 남는다
         val loggedAt = changeLogRepository.findOrderServedLogs(
             workspaceId,
@@ -175,7 +178,7 @@ class StatisticsCalculator(
             BusinessDay.endOf(referenceDate).plusMinutes(90)
         ).associate { it.targetId to it.createdAt!! }
 
-        return orders.filter { it.status == OrderStatus.SERVED }
+        return servedOrders
             .mapNotNull { order ->
                 val servedAt = loggedAt[order.id]
                     ?: order.updatedAt.takeIf { referenceDate < CHANGE_LOG_FIRST_FULL_DAY }

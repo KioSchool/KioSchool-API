@@ -21,6 +21,7 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Optional
@@ -348,6 +349,20 @@ class StatisticsCalculatorTest : BehaviorSpec({
             givenServedLogs(date, date.atTime(19, 12))
 
             calculator.calculateActivity(workspaceId, date).servingMinutesMedian shouldBe null
+        }
+    }
+
+    Given("주문이 없는 날") {
+        val workspaceId = 5L
+        val date = LocalDate.of(2026, 10, 22)
+        every {
+            orderRepository.findValidOrders(workspaceId, date.atTime(9, 0), date.plusDays(1).atTime(9, 0))
+        } returns emptyList()
+
+        Then("변경 이력을 읽지 않는다") {
+            calculator.calculateActivity(workspaceId, date).servingMinutesMedian shouldBe null
+
+            verify(exactly = 0) { changeLogRepository.findOrderServedLogs(workspaceId, any(), any()) }
         }
     }
 })
