@@ -1,10 +1,12 @@
 package com.kioschool.kioschoolapi.domain.salesrecord.service
 
 import com.kioschool.kioschoolapi.domain.changelog.repository.ChangeLogRepository
+import com.kioschool.kioschoolapi.domain.festival.dto.FestivalDayDto
 import com.kioschool.kioschoolapi.domain.order.entity.Order
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.HalfHourlyMenuSalesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSalesDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutDayDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutSummaryDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutsDto
 import com.kioschool.kioschoolapi.global.common.util.BusinessDay
@@ -34,11 +36,22 @@ class SalesRecordService(
     }
 
     fun getSoldOutSummary(workspaceId: Long, date: LocalDate): SoldOutSummaryDto {
-        val period = BusinessPeriod(date, date)
-        val orders = findOrders(workspaceId, period)
-        val statusLogs = changeLogRepository.findProductStatusLogs(workspaceId, period.startAt, period.endAt)
+        val orders = findOrders(workspaceId, BusinessPeriod(date, date))
+        return SoldOutCalculator.summarize(getSoldOutDay(workspaceId, date, orders), orders.size)
+    }
 
-        return SoldOutCalculator.summarize(SoldOutCalculator.calculate(date, orders, statusLogs), orders.size)
+    /** 준비할 개수의 바탕이 될 그날의 기록. 주문이 없으면 null. */
+    fun getPrepBase(workspaceId: Long, day: FestivalDayDto): PrepBase? {
+        val orders = findOrders(workspaceId, BusinessPeriod(day.date, day.date))
+        if (orders.isEmpty()) return null
+
+        return PrepBase(day.date, day.closed, orders, getSoldOutDay(workspaceId, day.date, orders).items)
+    }
+
+    private fun getSoldOutDay(workspaceId: Long, date: LocalDate, orders: List<Order>): SoldOutDayDto {
+        val period = BusinessPeriod(date, date)
+        val statusLogs = changeLogRepository.findProductStatusLogs(workspaceId, period.startAt, period.endAt)
+        return SoldOutCalculator.calculate(date, orders, statusLogs)
     }
 
     private fun findOrders(workspaceId: Long, period: BusinessPeriod): List<Order> =

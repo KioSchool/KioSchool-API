@@ -3,6 +3,7 @@ package com.kioschool.kioschoolapi.domain.salesrecord.service
 import com.kioschool.kioschoolapi.domain.changelog.entity.ChangeLog
 import com.kioschool.kioschoolapi.domain.changelog.entity.ChangeTargetType
 import com.kioschool.kioschoolapi.domain.changelog.repository.ChangeLogRepository
+import com.kioschool.kioschoolapi.domain.festival.dto.FestivalDayDto
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
 import com.kioschool.kioschoolapi.factory.SampleEntity.SalesItem
 import com.kioschool.kioschoolapi.factory.SampleEntity.newSalesOrder
@@ -57,6 +58,33 @@ class SalesRecordServiceTest : DescribeSpec({
             every { changeLogRepository.findProductStatusLogs(1, any(), any()) } returns emptyList()
 
             sut.getSoldOutSummary(1, day).unavailableReason?.name shouldBe "NO_ORDERS"
+        }
+    }
+
+    describe("getPrepBase") {
+        val festivalDay = FestivalDayDto(day, orderCount = 12, closed = false)
+
+        beforeTest {
+            every { changeLogRepository.findProductStatusLogs(1, any(), any()) } returns
+                listOf(soldOut(nextDay.atTime(0, 5)))
+        }
+
+        it("그날 주문과 품절을 준다") {
+            val orders = ordersOf(day, 1)
+            every { orderRepository.findValidOrders(1, day.atTime(9, 0), nextDay.atTime(9, 0)) } returns orders
+
+            val base = sut.getPrepBase(1, festivalDay)
+
+            base?.date shouldBe day
+            base?.closed shouldBe false
+            base?.orders shouldBe orders
+            base?.soldOuts?.single()?.ordersAfter shouldBe 2
+        }
+
+        it("그 사이 주문이 모두 취소됐으면 기록이 없는 것으로 본다") {
+            every { orderRepository.findValidOrders(1, any(), any()) } returns emptyList()
+
+            sut.getPrepBase(1, festivalDay) shouldBe null
         }
     }
 })
