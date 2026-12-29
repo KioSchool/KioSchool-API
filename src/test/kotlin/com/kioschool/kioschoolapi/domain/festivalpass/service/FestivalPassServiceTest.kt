@@ -35,7 +35,8 @@ class FestivalPassServiceTest : DescribeSpec({
     val properties = FestivalPassProperties()
     val sut = FestivalPassService(seasonRepository, requestRepository, passRepository, properties)
 
-    val user = SampleEntity.otherUser
+    // 시즌과 계정 ID를 다르게 둬야 두 인자를 바꿔 넘긴 것이 드러난다
+    val user = fixtureUser(41L)
     val spring = FestivalPassSeason(
         code = "2027-SPRING",
         startsOn = LocalDate.of(2027, 1, 1),
@@ -44,7 +45,7 @@ class FestivalPassServiceTest : DescribeSpec({
         price = 4900,
         regularPrice = 9900,
         refundPolicyVersion = "2027-01"
-    )
+    ).apply { fixtureId(3L) }
 
     fun at(month: Int, day: Int, hour: Int, minute: Int = 0) = LocalDateTime.of(2027, month, day, hour, minute)
 
@@ -165,6 +166,36 @@ class FestivalPassServiceTest : DescribeSpec({
             result.issuedAt shouldNotBe null
             result.issuedSeasons shouldBe listOf("2027-SPRING")
             result.request shouldBe null
+        }
+
+        it("다른 시즌의 패스만 있으면 살 수 있는 상태다") {
+            val fall = FestivalPassSeason(
+                code = "2026-FALL",
+                startsOn = LocalDate.of(2026, 7, 1),
+                endsOn = LocalDate.of(2026, 12, 31),
+                onSaleFrom = LocalDate.of(2026, 9, 1),
+                price = 4900,
+                regularPrice = 9900,
+                refundPolicyVersion = "2026-07"
+            ).apply { fixtureId(2L) }
+            every { passRepository.findIssued(41L) } returns listOf(
+                FestivalPass(
+                    user = user,
+                    season = fall,
+                    request = null,
+                    workspaceId = 207L,
+                    workspaceName = "컴공 주점",
+                    issuedAt = LocalDateTime.of(2026, 10, 2, 14, 0),
+                    issuedBy = "관리자"
+                )
+            )
+
+            val result = sut.getStatus(user, at(5, 20, 12))
+
+            result.status shouldBe FestivalPassStatus.NONE
+            result.issuedSeasons shouldBe listOf("2026-FALL")
+            result.issuedAt shouldBe null
+            verify { requestRepository.findFirstByUserIdAndSeasonIdAndStatusIn(41L, 3L, FestivalPassRequestStatus.OPEN) }
         }
 
         it("7월에도 봄 패스를 알려 준다") {

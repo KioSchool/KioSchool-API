@@ -10,6 +10,7 @@ import com.kioschool.kioschoolapi.domain.festivalpass.event.FestivalPassMailType
 import com.kioschool.kioschoolapi.domain.festivalpass.event.FestivalPassRequestSubmittedEvent
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRequestRepository
+import com.kioschool.kioschoolapi.domain.user.entity.User
 import com.kioschool.kioschoolapi.domain.workspace.entity.Workspace
 import com.kioschool.kioschoolapi.domain.workspace.entity.WorkspaceSetting
 import com.kioschool.kioschoolapi.factory.SampleEntity
@@ -53,7 +54,7 @@ class FestivalPassRequestServiceTest : DescribeSpec({
     fun request(
         status: FestivalPassRequestStatus,
         lastSubmittedAt: LocalDateTime = now.minusMinutes(30),
-        owner: com.kioschool.kioschoolapi.domain.user.entity.User = user
+        owner: User = user
     ) = FestivalPassRequest(
         user = owner,
         season = season,
@@ -415,6 +416,29 @@ class FestivalPassRequestServiceTest : DescribeSpec({
                 eventPublisher.publishEvent(mail(FestivalPassMailType.ISSUED, 207L, 4500, "K207"))
                 eventPublisher.publishEvent(mail(FestivalPassMailType.REFUNDED, 207L, 4500, "K207"))
             }
+        }
+    }
+
+    describe("상태가 맞지 않는 처리") {
+        fun alreadyHandled(status: FestivalPassRequestStatus, action: () -> Unit) {
+            val found = found(status)
+
+            shouldThrow<CustomException> { action() }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUEST_ALREADY_HANDLED
+
+            found.status shouldBe status
+            found.handledAt shouldBe null
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
+        }
+
+        it("입금 없음인 요청은 다시 입금 없음으로 두지 않는다") {
+            alreadyHandled(FestivalPassRequestStatus.DEPOSIT_NOT_FOUND) {
+                sut.markDepositNotFound(77L, "박운영", now)
+            }
+        }
+
+        it("확인 중인 요청은 다시 확인으로 돌리지 않는다") {
+            alreadyHandled(FestivalPassRequestStatus.REQUESTED) { sut.reopen(77L, "박운영", now) }
         }
     }
 

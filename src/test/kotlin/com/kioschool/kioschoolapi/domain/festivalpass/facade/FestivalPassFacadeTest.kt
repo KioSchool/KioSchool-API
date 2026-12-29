@@ -1,5 +1,9 @@
 package com.kioschool.kioschoolapi.domain.festivalpass.facade
 
+import com.kioschool.kioschoolapi.domain.festival.dto.FestivalDayDto
+import com.kioschool.kioschoolapi.domain.festival.dto.FestivalDto
+import com.kioschool.kioschoolapi.domain.festival.dto.FestivalPhase
+import com.kioschool.kioschoolapi.domain.festival.dto.FestivalSource
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalFinder
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.CreateFestivalPassRequestBody
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassDto
@@ -17,6 +21,7 @@ import com.kioschool.kioschoolapi.domain.workspace.entity.WorkspaceSetting
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.factory.SampleEntity
 import com.kioschool.kioschoolapi.global.common.entity.BaseEntity
+import com.kioschool.kioschoolapi.global.common.util.BusinessDay
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import io.kotest.assertions.throwables.shouldThrow
@@ -200,6 +205,31 @@ class FestivalPassFacadeTest : DescribeSpec({
                 )
             }
             verify(exactly = 1) { festivalFinder.find(208L, any()) }
+        }
+
+        it("축제 중인 주점의 요청에는 진행 중이라고 남긴다") {
+            loginAs("owner", 208L)
+            val today = BusinessDay.of(LocalDateTime.now())
+            every { festivalFinder.find(208L, any()) } returns listOf(
+                FestivalDto(
+                    startDate = today,
+                    endDate = today,
+                    season = "2027-SPRING",
+                    source = FestivalSource.PLANNED,
+                    phase = FestivalPhase.ONGOING,
+                    days = listOf(FestivalDayDto(today, 1, false))
+                )
+            )
+            every { festivalPassRequestService.submit(any(), any(), any(), any(), any(), any()) } just Runs
+            every { festivalPassService.getStatus(owner, any()) } returns status(openRequest)
+
+            sut.submitRequest("owner", body())
+
+            verify(exactly = 1) {
+                festivalPassRequestService.submit(
+                    owner, any(), season, "PRODUCT_PAGE", FestivalPhase.ONGOING, any()
+                )
+            }
         }
 
         it("멤버는 살 수 없다") {
