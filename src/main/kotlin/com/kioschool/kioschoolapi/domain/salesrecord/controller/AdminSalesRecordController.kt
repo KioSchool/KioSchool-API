@@ -2,6 +2,8 @@ package com.kioschool.kioschoolapi.domain.salesrecord.controller
 
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.HalfHourlyMenuSalesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSalesDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutSummaryDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutsDto
 import com.kioschool.kioschoolapi.domain.salesrecord.facade.SalesRecordFacade
 import com.kioschool.kioschoolapi.global.security.annotation.AdminUsername
 import io.swagger.v3.oas.annotations.Operation
@@ -42,4 +44,31 @@ class AdminSalesRecordController(
         @RequestParam workspaceId: Long,
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate
     ): HalfHourlyMenuSalesDto = salesRecordFacade.getHalfHourlyMenuSales(username, workspaceId, date)
+
+    @Operation(
+        summary = "품절 요약 조회",
+        description = "그날 품절된 메뉴 수와, 못 판 금액이 넘은 단계(1·3·5·10·20·30·50만 원)를 반환합니다. 1만 원이 안 되면 null입니다. " +
+            "품절을 누른 메뉴만 세고, 품절인 동안 주문이 한 건도 없었으면 세지 않습니다. " +
+            "주문이 없던 날은 NO_ORDERS, 품절 전 주문이 모자라 하나도 계산하지 못했으면 NOT_ENOUGH_RECORDS입니다."
+    )
+    @GetMapping("/sold-outs/summary")
+    fun getSoldOutSummary(
+        @AdminUsername username: String,
+        @RequestParam workspaceId: Long,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate
+    ): SoldOutSummaryDto = salesRecordFacade.getSoldOutSummary(username, workspaceId, date)
+
+    @Operation(
+        summary = "품절 상세 조회",
+        description = "축제 패스가 필요합니다. 기간의 모든 날짜를 반환하고, 날마다 품절된 메뉴와 못 판 개수를 못 판 금액이 큰 순으로 줍니다. " +
+            "품절을 누른 뒤 숨긴 메뉴는 다시 팔 때까지 품절로 봅니다. " +
+            "품절 전 주문이 10건이 안 되는 메뉴는 개수와 금액이 null이고 unavailableReason이 NOT_ENOUGH_RECORDS입니다."
+    )
+    @GetMapping("/sold-outs")
+    fun getSoldOuts(
+        @AdminUsername username: String,
+        @RequestParam workspaceId: Long,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) endDate: LocalDate
+    ): SoldOutsDto = salesRecordFacade.getSoldOuts(username, workspaceId, startDate, endDate)
 }

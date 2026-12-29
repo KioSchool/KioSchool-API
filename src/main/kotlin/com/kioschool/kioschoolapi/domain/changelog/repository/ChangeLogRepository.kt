@@ -25,4 +25,17 @@ interface ChangeLogRepository : JpaRepository<ChangeLog, Long> {
         @Param("start") start: LocalDateTime,
         @Param("end") end: LocalDateTime
     ): List<ChangeLog>
+
+    @Query(
+        "select c from ChangeLog c where c.workspaceId = :workspaceId " +
+            "and c.createdAt >= :start and c.createdAt < :end " +
+            "and c.targetType = com.kioschool.kioschoolapi.domain.changelog.entity.ChangeTargetType.PRODUCT " +
+            "and c.field = 'status' " +
+            "order by c.createdAt, c.id"
+    )
+    fun findProductStatusLogs(
+        @Param("workspaceId") workspaceId: Long,
+        @Param("start") start: LocalDateTime,
+        @Param("end") end: LocalDateTime
+    ): List<ChangeLog>
 }

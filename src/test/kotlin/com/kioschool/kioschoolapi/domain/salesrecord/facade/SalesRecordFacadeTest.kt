@@ -3,6 +3,8 @@ package com.kioschool.kioschoolapi.domain.salesrecord.facade
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.HalfHourlyMenuSalesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSalesDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutSummaryDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutsDto
 import com.kioschool.kioschoolapi.domain.salesrecord.service.SalesRecordService
 import com.kioschool.kioschoolapi.domain.user.service.UserService
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
@@ -88,6 +90,62 @@ class SalesRecordFacadeTest : DescribeSpec({
             every { salesRecordService.getHalfHourlyMenuSales(1L, date) } returns sales
 
             sut.getHalfHourlyMenuSales("admin", 1L, date) shouldBe sales
+        }
+    }
+
+    describe("getSoldOutSummary") {
+        it("접근할 수 없는 주점이면 기록을 읽지 않는다") {
+            givenInaccessible()
+
+            shouldThrow<CustomException> { sut.getSoldOutSummary("admin", 1L, date) }
+                .errorCode shouldBe ErrorCode.WORKSPACE_INACCESSIBLE
+
+            verify { salesRecordService wasNot Called }
+        }
+
+        it("패스가 없어도 준다") {
+            val summary = SoldOutSummaryDto(date, 0, null, null)
+            every { salesRecordService.getSoldOutSummary(1L, date) } returns summary
+
+            sut.getSoldOutSummary("admin", 1L, date) shouldBe summary
+
+            verify { festivalPassService wasNot Called }
+        }
+    }
+
+    describe("getSoldOuts") {
+        it("접근할 수 없는 주점이면 기록을 읽지 않는다") {
+            givenInaccessible()
+
+            shouldThrow<CustomException> { sut.getSoldOuts("admin", 1L, date, date) }
+                .errorCode shouldBe ErrorCode.WORKSPACE_INACCESSIBLE
+
+            verify { salesRecordService wasNot Called }
+        }
+
+        it("시작일의 패스가 없으면 기록을 읽지 않는다") {
+            givenLocked(date)
+
+            shouldThrow<CustomException> { sut.getSoldOuts("admin", 1L, date, date.plusDays(2)) }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUIRED
+
+            verify { salesRecordService wasNot Called }
+        }
+
+        it("종료일의 패스가 없으면 시작일의 패스가 있어도 막는다") {
+            givenLocked(date.plusDays(2))
+
+            shouldThrow<CustomException> { sut.getSoldOuts("admin", 1L, date, date.plusDays(2)) }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUIRED
+
+            verify { salesRecordService wasNot Called }
+        }
+
+        it("패스가 있으면 준다") {
+            val soldOuts = SoldOutsDto(emptyList())
+            every { salesRecordService.getSoldOuts(1L, BusinessPeriod(date, date.plusDays(2))) } returns soldOuts
+
+            sut.getSoldOuts("admin", 1L, date, date.plusDays(2)) shouldBe soldOuts
         }
     }
 })

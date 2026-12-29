@@ -3,6 +3,8 @@ package com.kioschool.kioschoolapi.domain.salesrecord.facade
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.HalfHourlyMenuSalesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSalesDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutSummaryDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutsDto
 import com.kioschool.kioschoolapi.domain.salesrecord.service.SalesRecordService
 import com.kioschool.kioschoolapi.domain.user.service.UserService
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
@@ -26,6 +28,20 @@ class SalesRecordFacade(
         workspaceService.checkAccessible(username, workspaceId)
         checkUnlocked(username, workspaceId, date)
         return salesRecordService.getHalfHourlyMenuSales(workspaceId, date)
+    }
+
+    fun getSoldOutSummary(username: String, workspaceId: Long, date: LocalDate): SoldOutSummaryDto {
+        workspaceService.checkAccessible(username, workspaceId)
+        return salesRecordService.getSoldOutSummary(workspaceId, date)
+    }
+
+    fun getSoldOuts(username: String, workspaceId: Long, startDate: LocalDate, endDate: LocalDate): SoldOutsDto {
+        workspaceService.checkAccessible(username, workspaceId)
+        val period = BusinessPeriod(startDate, endDate)
+        // 패스는 시즌마다 사므로 시작일의 패스로 다음 시즌까지 열리면 안 된다
+        checkUnlocked(username, workspaceId, startDate)
+        checkUnlocked(username, workspaceId, endDate)
+        return salesRecordService.getSoldOuts(workspaceId, period)
     }
 
     private fun checkUnlocked(username: String, workspaceId: Long, date: LocalDate) {
