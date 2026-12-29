@@ -8,6 +8,7 @@ import com.kioschool.kioschoolapi.domain.festivalpass.dto.ReportDepositorNameReq
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassSeason
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassStatus
 import com.kioschool.kioschoolapi.domain.festivalpass.property.FestivalPassProperties
+import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassSeasonRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassRequestService
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.user.service.UserService
@@ -127,12 +128,13 @@ class FestivalPassFacadeTest : DescribeSpec({
             info.amount shouldBe 4500
         }
 
-        it("계좌가 비어 있으면 살 수 없다고 한다") {
+        it("이미 패스를 쓰고 있으면 계좌를 주지 않는다") {
             loginAs("owner", 208L)
-            properties.account.accountNumber = ""
+            every { festivalPassService.getStatus(owner, any()) } returns
+                status().copy(status = FestivalPassStatus.ACTIVE)
 
             shouldThrow<CustomException> { sut.getPaymentInfo("owner", 208L) }
-                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_NOT_ON_SALE
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_ALREADY_ACTIVE
         }
 
         it("파는 시즌이 없으면 살 수 없다고 한다") {
@@ -148,6 +150,39 @@ class FestivalPassFacadeTest : DescribeSpec({
 
             shouldThrow<CustomException> { sut.getPaymentInfo("member", 208L) }
                 .errorCode shouldBe ErrorCode.FESTIVAL_PASS_OWNER_ONLY
+        }
+    }
+
+    describe("계좌 설정이 비어 있으면") {
+        // 파는지는 서비스가 정하므로 진짜 서비스를 끼운다
+        val seasonRepository = mockk<FestivalPassSeasonRepository>()
+        val service = FestivalPassService(seasonRepository, mockk(), mockk(), properties)
+        val closed = FestivalPassFacade(
+            userService, workspaceService, service, festivalPassRequestService, festivalFinder, properties
+        )
+
+        fun closeAccount() {
+            loginAs("owner", 208L)
+            properties.account.accountNumber = ""
+            every {
+                seasonRepository.findFirstByStartsOnLessThanEqualAndEndsOnGreaterThanEqual(any(), any())
+            } returns season
+        }
+
+        it("계좌를 주지 않는다") {
+            closeAccount()
+
+            shouldThrow<CustomException> { closed.getPaymentInfo("owner", 208L) }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_NOT_ON_SALE
+        }
+
+        it("요청을 받지 않는다") {
+            closeAccount()
+
+            shouldThrow<CustomException> { closed.submitRequest("owner", body()) }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_NOT_ON_SALE
+
+            verify(exactly = 0) { festivalPassRequestService.submit(any(), any(), any(), any(), any(), any()) }
         }
     }
 

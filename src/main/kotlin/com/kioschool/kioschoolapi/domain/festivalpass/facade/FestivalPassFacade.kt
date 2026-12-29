@@ -39,15 +39,19 @@ class FestivalPassFacade(
         val now = LocalDateTime.now()
         val (user, workspace) = findOwned(username, workspaceId)
         val season = seasonOnSale(now)
-        val account = paymentAccount()
+        val status = festivalPassService.getStatus(user, now)
+        // 이미 산 계정이 또 입금하지 않게 계좌를 주지 않는다
+        if (status.status == FestivalPassStatus.ACTIVE) {
+            throw CustomException(ErrorCode.FESTIVAL_PASS_ALREADY_ACTIVE)
+        }
         // 열린 요청이 있으면 다른 주점에서 열어도 처음 안내한 이름과 금액을 보여 준다
-        val request = festivalPassService.getStatus(user, now).request
+        val request = status.request
 
         return PaymentInfoDto(
             amount = request?.amount ?: season.price,
             depositorName = request?.depositorName
                 ?: FestivalPassRequestService.depositorNameOf(workspace.id),
-            account = account
+            account = paymentAccount()
         )
     }
 
@@ -101,11 +105,6 @@ class FestivalPassFacade(
 
     private fun paymentAccount(): PaymentAccountDto {
         val account = properties.account
-        val values = listOf(account.bankName, account.bankCode, account.accountNumber, account.accountHolder)
-        if (values.any { it.isBlank() }) {
-            log.error("festival pass account is not configured")
-            throw CustomException(ErrorCode.FESTIVAL_PASS_NOT_ON_SALE)
-        }
 
         return PaymentAccountDto(
             account.bankName, account.bankCode, account.accountNumber, account.accountHolder

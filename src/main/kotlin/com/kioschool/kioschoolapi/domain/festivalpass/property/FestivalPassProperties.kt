@@ -14,5 +14,7 @@ class FestivalPassProperties {
         var bankCode: String = ""
         var accountNumber: String = ""
         var accountHolder: String = ""
+
+        fun isComplete() = listOf(bankName, bankCode, accountNumber, accountHolder).none { it.isBlank() }
     }
 }
