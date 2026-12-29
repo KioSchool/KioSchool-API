@@ -43,8 +43,13 @@ class TableUsageCalculatorTest : DescribeSpec({
         return newSalesOrder(id, orderedAt, SalesItem(11), tableNumber = table, orderSession = session)
     }
 
-    fun calculate(orders: List<Order>, tableCount: Int = 25, logs: List<ChangeLog> = emptyList(), now: LocalDateTime = nextMorning) =
-        TableUsageCalculator.calculate(day, orders, TableCountHistory(logs, tableCount), now)
+    fun calculate(
+        orders: List<Order>,
+        tableCount: Int = 25,
+        logs: List<ChangeLog> = emptyList(),
+        now: LocalDateTime = nextMorning,
+        date: LocalDate = day
+    ) = TableUsageCalculator.calculate(date, orders, TableCountHistory(logs, tableCount), now)
 
     describe("쓴 테이블") {
         it("30분 칸마다 걸친 이용이 있는 테이블을 센다. 정각에 끝난 이용은 그 칸에 넣지 않는다") {
@@ -147,8 +152,16 @@ class TableUsageCalculatorTest : DescribeSpec({
             usage.tableCount shouldBe 3
         }
 
-        it("기록에 없는 테이블 수는 그날 쓴 가장 큰 테이블 번호보다 작게 보지 않는다") {
-            val usage = calculate(listOf(use(1, at(20, 0), at(21, 0)), use(30, at(20, 0), at(21, 0))), tableCount = 1)
+        it("모두 찬 뒤에 테이블을 늘리고 새 번호를 썼어도, 그 전에 찬 시간은 그대로다") {
+            val log = ChangeLog(1, ChangeTargetType.WORKSPACE, 1, "table_count", "2", "3").apply { createdAt = at(22, 0) }
+
+            calculate(fullDay() + use(3, at(22, 10), at(23, 0)), tableCount = 3, logs = listOf(log)).full shouldBe
+                FullTablesDto(85, 2, 1, null)
+        }
+
+        it("테이블 수를 기록하기 전의 날은 그날 쓴 가장 큰 테이블 번호보다 작게 보지 않는다") {
+            val orders = listOf(use(1, at(20, 0), at(21, 0)), use(30, at(20, 0), at(21, 0)))
+            val usage = calculate(orders, tableCount = 1, date = LocalDate.of(2026, 10, 9))
 
             usage.tableCount shouldBe 30
             usage.full.minutes shouldBe 0

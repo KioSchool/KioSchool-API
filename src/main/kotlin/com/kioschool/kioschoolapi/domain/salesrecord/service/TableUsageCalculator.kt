@@ -1,5 +1,6 @@
 package com.kioschool.kioschoolapi.domain.salesrecord.service
 
+import com.kioschool.kioschoolapi.domain.changelog.entity.ChangeLog
 import com.kioschool.kioschoolapi.domain.order.entity.Order
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.FullTablesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.StayDto
@@ -30,8 +31,8 @@ object TableUsageCalculator {
     /** orders는 그날의 취소 아닌 주문. */
     fun calculate(date: LocalDate, orders: List<Order>, tableCounts: TableCountHistory, now: LocalDateTime): TableUsageDto {
         val uses = TableUse.from(orders).filterNot { it.isGhost }
-        // 테이블 수를 바꾼 기록은 2026-10-09 밤부터 있어, 그 전에 줄인 주점은 그날 쓴 번호가 더 정확하다
-        val maxTableNumber = uses.maxOfOrNull { it.tableNumber } ?: 0
+        // 테이블 수를 바꾼 기록이 없던 때에 줄인 주점은 그날 쓴 번호가 더 정확하다
+        val maxTableNumber = if (date < ChangeLog.FIRST_FULL_DAY) uses.maxOfOrNull { it.tableNumber } ?: 0 else 0
         fun tableCountAt(dateTime: LocalDateTime) = maxOf(tableCounts.at(dateTime), maxTableNumber)
 
         val slots = countBySlot(uses, now)

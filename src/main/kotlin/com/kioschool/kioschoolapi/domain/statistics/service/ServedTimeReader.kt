@@ -1,5 +1,6 @@
 package com.kioschool.kioschoolapi.domain.statistics.service
 
+import com.kioschool.kioschoolapi.domain.changelog.entity.ChangeLog
 import com.kioschool.kioschoolapi.domain.changelog.repository.ChangeLogRepository
 import com.kioschool.kioschoolapi.domain.order.entity.Order
 import com.kioschool.kioschoolapi.global.common.enums.OrderStatus
@@ -27,16 +28,13 @@ class ServedTimeReader(
 
         return servedOrders
             .mapNotNull { order ->
-                val servedAt = loggedAt[order.id] ?: order.updatedAt.takeIf { date < CHANGE_LOG_FIRST_FULL_DAY }
+                val servedAt = loggedAt[order.id] ?: order.updatedAt.takeIf { date < ChangeLog.FIRST_FULL_DAY }
                 servedAt?.let { order.id to it }
             }
             .toMap()
     }
 
     companion object {
-        // change_log는 2026-10-09 밤부터 쌓였다. 그 전 영업일은 updatedAt으로 대신한다
-        private val CHANGE_LOG_FIRST_FULL_DAY = LocalDate.of(2026, 10, 10)
-
         // 누르자마자 나간 것으로 찍었거나 한참 뒤에 몰아서 찍은 값을 뺀다
         private val SERVING_TIME_RANGE = Duration.ofMinutes(1)..Duration.ofMinutes(90)
 
