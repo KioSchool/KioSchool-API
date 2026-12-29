@@ -33,6 +33,7 @@ class MenuBenchmarkServiceTest : DescribeSpec({
     val workspace = SampleEntity.newWorkspace(1)
     val dictionary = MenuNameDictionary(emptyList())
     val date = LocalDate.of(2026, 5, 20)
+    val today = LocalDate.of(2026, 9, 20)
 
     fun price(group: MenuGroup, workspaceCount: Int = 38) =
         MenuPriceBenchmark(group, workspaceCount, 14_000, 15_000, 18_000, quantityShare = 0.07, workspaceShare = 0.46)
@@ -62,7 +63,7 @@ class MenuBenchmarkServiceTest : DescribeSpec({
 
     describe("getMenuPrices") {
         fun priceOf(name: String) =
-            sut.getMenuPrices(workspace, listOf(SampleEntity.newProduct(11, name, price = 16_000)), dictionary).menus.single()
+            sut.getMenuPrices(workspace, listOf(SampleEntity.newProduct(11, name, price = 16_000)), dictionary, today).menus.single()
 
         it("같은 메뉴를 판 주점들의 가격 범위를 준다") {
             priceOf("교수님이 좋아한 두부김치") shouldBe MenuPriceDto(
@@ -87,22 +88,22 @@ class MenuBenchmarkServiceTest : DescribeSpec({
         it("세트 상품은 이름에 든 음식과 가격을 견주지 않는다") {
             val set = SampleEntity.newSetProduct(20, listOf(null))
 
-            val menu = sut.getMenuPrices(workspace, listOf(set), dictionary).menus.single()
+            val menu = sut.getMenuPrices(workspace, listOf(set), dictionary, today).menus.single()
 
             menu.kind shouldBe MenuKind.FOOD
             menu.unavailableReason shouldBe UnavailableReason.NO_SAME_MENU
         }
 
-        it("메뉴 수는 주점마다 가장 많이 판 날의 메뉴 수와 견준다. 우리는 뺀다") {
+        it("메뉴 수는 직전 두 시즌에 주점마다 가장 많은 메뉴를 판 날과 견준다. 우리는 뺀다") {
             every { statisticRepository.findBenchmarkDays(any()) } returns
                 (101L..110L).flatMap { id ->
                     listOf(
                         benchmarkDay(id, date, soldMenuCount = 3),
                         benchmarkDay(id, date.plusDays(1), soldMenuCount = (id - 100).toInt() + 5)
                     )
-                } + benchmarkDay(1, date, soldMenuCount = 90)
+                } + benchmarkDay(1, date, soldMenuCount = 90) + benchmarkDay(101, date.minusYears(1), soldMenuCount = 50)
 
-            sut.getMenuPrices(workspace, listOf(SampleEntity.newProduct(11, price = 1_000)), dictionary).menuCount shouldBe
+            sut.getMenuPrices(workspace, listOf(SampleEntity.newProduct(11, price = 1_000)), dictionary, today).menuCount shouldBe
                 MenuCountDto(value = 1, median = 11, workspaceCount = 10, unavailableReason = null)
         }
 
@@ -110,7 +111,7 @@ class MenuBenchmarkServiceTest : DescribeSpec({
             every { statisticRepository.findBenchmarkDays(any()) } returns
                 (101L..109L).map { benchmarkDay(it, date, soldMenuCount = 12) } + benchmarkDay(110, date)
 
-            sut.getMenuPrices(workspace, emptyList(), dictionary).menuCount shouldBe
+            sut.getMenuPrices(workspace, emptyList(), dictionary, today).menuCount shouldBe
                 MenuCountDto(value = 0, median = null, workspaceCount = 9, unavailableReason = UnavailableReason.NOT_ENOUGH_PEERS)
         }
     }

@@ -39,7 +39,12 @@ class MenuBenchmarkService(
         productRepository.findAllByWorkspaceIdOrderById(workspaceId)
             .filter { it.status != ProductStatus.HIDDEN && it.price > 0 }
 
-    fun getMenuPrices(workspace: Workspace, menus: List<Product>, dictionary: MenuNameDictionary): MenuPricesDto {
+    fun getMenuPrices(
+        workspace: Workspace,
+        menus: List<Product>,
+        dictionary: MenuNameDictionary,
+        today: LocalDate
+    ): MenuPricesDto {
         val prices = menuPriceBenchmarkRepository.findAll().associateBy { it.menuGroup }
 
         return MenuPricesDto(
@@ -63,13 +68,13 @@ class MenuBenchmarkService(
                     }
                 )
             },
-            menuCount = countMenus(workspace, menus.size)
+            menuCount = countMenus(workspace, menus.size, today)
         )
     }
 
-    private fun countMenus(workspace: Workspace, ourMenuCount: Int): MenuCountDto {
+    private fun countMenus(workspace: Workspace, ourMenuCount: Int, today: LocalDate): MenuCountDto {
         val target = BenchmarkTarget(workspace.id, workspace.owner.id, workspace.tableCount)
-        val menuCounts = BenchmarkGrouping.allTime(findBenchmarkDays(), target)
+        val menuCounts = BenchmarkGrouping.recentSeasons(findBenchmarkDays(), target, today)
             .daysByOtherWorkspace(workspace.id)
             .mapNotNull { days -> days.mapNotNull { it.soldMenuCount }.maxOrNull()?.toDouble() }
         val hasEnough = menuCounts.size >= BenchmarkGroup.MIN_WORKSPACES

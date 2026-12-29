@@ -14,6 +14,8 @@ import io.mockk.mockk
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+private const val FREE_PRODUCT_ID = 900L
+
 class DailyActivityCalculatorTest : DescribeSpec({
     val day = LocalDate.of(2027, 5, 20)
 
@@ -37,6 +39,7 @@ class DailyActivityCalculatorTest : DescribeSpec({
             val orderProduct = mockk<OrderProduct>()
             every { orderProduct.productId } returns productId
             every { orderProduct.quantity } returns quantity
+            every { orderProduct.productPrice } returns if (productId == FREE_PRODUCT_ID) 0 else 5_000
             orderProduct
         }
         val order = mockk<Order>()
@@ -74,6 +77,12 @@ class DailyActivityCalculatorTest : DescribeSpec({
             order(1, day.atTime(19, 0), products = listOf(101L to 2, 102L to 2)),
             order(2, day.atTime(20, 0), products = listOf(101L to 1))
         )
+        DailyActivityCalculator.calculate(orders, emptyMap()).soldMenuCount shouldBe 1
+    }
+
+    it("직원 호출처럼 0원인 것은 메뉴로 세지 않는다") {
+        val orders = listOf(order(1, day.atTime(19, 0), products = listOf(101L to 3, FREE_PRODUCT_ID to 9)))
+
         DailyActivityCalculator.calculate(orders, emptyMap()).soldMenuCount shouldBe 1
     }
 

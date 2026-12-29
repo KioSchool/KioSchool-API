@@ -27,7 +27,7 @@ class MenuNameClassifier(
     val isEnabled: Boolean get() = apiKey.isNotBlank()
 
     private val client: AnthropicClient by lazy {
-        AnthropicOkHttpClient.builder().apiKey(apiKey).baseUrl(baseUrl).timeout(TIMEOUT).build()
+        AnthropicOkHttpClient.builder().apiKey(apiKey).baseUrl(baseUrl).timeout(TIMEOUT).maxRetries(1).build()
     }
 
     /** @return 이름마다 고른 묶음. 모르는 이름은 null이고, 답을 못 받은 이름은 들어 있지 않다 */
@@ -60,7 +60,8 @@ class MenuNameClassifier(
         private const val MODEL = "claude-haiku-5-5"
         private const val MAX_TOKENS = 16_000L
         private const val UNKNOWN = "모름"
-        private val TIMEOUT = Duration.ofMinutes(2)
+        // 답이 안 오면 다른 예약 작업까지 기다린다. 못 물은 이름은 내일 다시 묻는다
+        private val TIMEOUT = Duration.ofMinutes(1)
         private val GROUP_BY_LABEL = MenuGroup.entries.associateBy { it.label }
 
         private val PROMPT = """

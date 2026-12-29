@@ -44,9 +44,10 @@ class BenchmarkFacade(
     }
 
     fun getMenuPrices(username: String, workspaceId: Long, now: LocalDateTime = LocalDateTime.now()): MenuPricesDto {
-        val workspace = festivalPassGate.open(username, workspaceId, BusinessDay.of(now))
+        val today = BusinessDay.of(now)
+        val workspace = festivalPassGate.open(username, workspaceId, today)
         val menus = menuBenchmarkService.getMenus(workspaceId)
-        return menuBenchmarkService.getMenuPrices(workspace, menus, dictionaryOf(menus))
+        return menuBenchmarkService.getMenuPrices(workspace, menus, dictionaryOf(menus), today)
     }
 
     fun getPopularMenus(username: String, workspaceId: Long, now: LocalDateTime = LocalDateTime.now()): PopularMenusDto {

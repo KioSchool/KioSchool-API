@@ -13,7 +13,7 @@ object MenuNameRule {
         NOT_FOOD to "앞접시|종이컵|소주[잔컵]|맥주[잔컵]|젓가락|숟가락|수저|물티슈|냅킨|호출|뽑기|이벤트|신청곡|게임|사진|굿즈|스티커|키링|쿠폰|합석",
         SET_MENU to "세트|셋트|쎄트|(?<![a-z])set(?![a-z]{2})|콤보|[+&]",
         DRINK to "^(얼음|시원한|맑은|맛있는)?물(\\d+(ml|l)?)?$|생수|콜라|사이다|에이드|아이스티|음료|식혜|쿨피스|" +
-            "참이슬|처음처럼|진로|소주|맥주|카스|테라|켈리|막걸리|하이볼|제로$|환타|스프라이트|펩시|웰치스|[주쥬]스$|커피|아메리카노|" +
+            "참이슬|처음처럼|진로|소주|맥주|카스(?!테라|텔라)|(?<!카스)테라|켈리|막걸리|하이볼|제로$|환타|스프라이트|펩시|웰치스|[주쥬]스$|커피|아메리카노|" +
             "라떼|모히또|토닉|밀키스|탄산수|닥터페퍼|복분자|얼음컵|^얼음$|슬러시|스무디|토레타|포카리|파워에이드",
         EXTRA to "추가|공[기깃]밥|토핑|사리$|햇반|^(치즈|계란|밥|소스)$",
         JJAPAGETTI to "짜파게티|짜파구리|짜계치",
@@ -23,7 +23,7 @@ object MenuNameRule {
         BULDAK_NOODLES to "불닭볶음면|불닭면|불닭게티",
         JJAMPPONG to "짬뽕",
         RAMYEON to "라면|너구리|육개장|라볶이",
-        UDON to "우동",
+        UDON to "우동(?!그랑)",
         FISH_CAKE_SOUP to "어묵|오뎅|오댕",
         CHICKEN_SKEWER to "닭꼬치",
         CHICKEN_FEET to "닭발",
@@ -33,7 +33,7 @@ object MenuNameRule {
         FRIES to "감자튀김|감튀|웨지감자|회오리감자",
         SAUSAGE to "[소쏘][시세]지|쏘야|비엔나",
         CORN_CHEESE to "^(?!.*불닭).*(콘치즈|콘버터)",
-        NACHO to "^(?!.*(타코|아이스크림)).*나[초쵸]",
+        NACHO to "^(?!.*(타코|아이스크림|바나나[초쵸])).*나[초쵸]",
         PUNCH to "화채",
         RICE_BALL to "주먹밥",
         GOLBAENGI to "골뱅이",
@@ -45,7 +45,7 @@ object MenuNameRule {
         EGG_ROLL to "[계달][란걀]말이",
         STEAMED_EGG to "[계달][란걀]찜",
         KIMCHI_PANCAKE to "김치전",
-        SCALLION_PANCAKE to "파전|부추전|해물전",
+        SCALLION_PANCAKE to "파전(?!골)|부추전|해물전",
         POTATO_PANCAKE to "감자전",
         RAW_BEEF to "육회(?!비빔)",
         DUMPLING to "만두|교자",
@@ -63,7 +63,7 @@ object MenuNameRule {
         CANAPE to "[카까]나페",
         SHAVED_ICE to "빙수",
         SHERBET to "샤베트|셔벗",
-        SUGAR_TOMATO to "토마토(?!계란|달걀|스파|파스타|주스)"
+        SUGAR_TOMATO to "토마토(?!.*(계란|달걀|스파|파스타|주스))"
     ).map { (group, pattern) -> group to Regex(pattern) }
 
     /** @param normalizedName MenuNameNormalizer로 다듬은 이름 */

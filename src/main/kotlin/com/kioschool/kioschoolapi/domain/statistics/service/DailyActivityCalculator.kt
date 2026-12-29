@@ -34,8 +34,10 @@ object DailyActivityCalculator {
         )
     }
 
+    /** 직원 호출이나 물티슈처럼 0원인 것은 메뉴로 세지 않는다. */
     private fun countSoldMenus(orders: List<Order>): Int =
         orders.flatMap { it.orderProducts }
+            .filter { it.productPrice > 0 }
             .groupBy { it.productId }
             .count { (_, items) -> items.sumOf { it.quantity } >= MIN_SOLD_QUANTITY }
 

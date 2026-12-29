@@ -38,7 +38,12 @@ class MenuNameRuleTest : DescribeSpec({
             "프렌치토스트" to TOAST,
             "콘치즈불닭" to null,
             "토마토계란볶음" to null,
-            "나쵸아이스크림" to null
+            "나쵸아이스크림" to null,
+            "바나나 초코 크레페" to null,
+            "대파전골" to null,
+            "새우동그랑땡" to null,
+            "카스테라" to null,
+            "토마토 얼큰 파스타" to null
         )
     }
 
@@ -58,6 +63,8 @@ class MenuNameRuleTest : DescribeSpec({
             "1인당 테이블비" to ENTRY_FEE,
             "자릿세" to ENTRY_FEE,
             "물" to DRINK,
+            "카스" to DRINK,
+            "테라" to DRINK,
             "물 (500ml)" to DRINK,
             "물냉면" to COLD_NOODLES,
             "물만두" to DUMPLING,

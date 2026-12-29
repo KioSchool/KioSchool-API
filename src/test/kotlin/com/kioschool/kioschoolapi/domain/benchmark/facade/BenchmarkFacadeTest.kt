@@ -16,6 +16,7 @@ import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameDictionary
 import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameService
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.factory.SampleEntity
+import com.kioschool.kioschoolapi.global.common.util.BusinessDay
 import com.kioschool.kioschoolapi.global.common.util.BusinessPeriod
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
@@ -111,7 +112,7 @@ class BenchmarkFacadeTest : DescribeSpec({
             every { festivalPassGate.open("admin", 1L, date) } returns workspace
             every { menuBenchmarkService.getMenus(1L) } returns menus
             every { menuNameService.getDictionary(listOf("두부김치")) } returns dictionary
-            every { menuBenchmarkService.getMenuPrices(workspace, menus, dictionary) } returns prices
+            every { menuBenchmarkService.getMenuPrices(workspace, menus, dictionary, BusinessDay.of(now)) } returns prices
             every { menuBenchmarkService.getPopularMenus(menus, dictionary) } returns popularMenus
 
             sut.getMenuPrices("admin", 1L, now) shouldBe prices

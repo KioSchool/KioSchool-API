@@ -28,7 +28,11 @@ object BenchmarkGrouping {
         today: LocalDate
     ): BenchmarkGroup =
         similarTablesOnly(days, target, madeTableCounts, today).takeIf { it.hasEnoughWorkspaces }
-            ?: BenchmarkGroup(BenchmarkGroupCode.RECENT_SEASONS, recentDays(days, target, today))
+            ?: recentSeasons(days, target, today)
+
+    /** 직전 두 시즌의 모든 주점. */
+    fun recentSeasons(days: List<BenchmarkDay>, target: BenchmarkTarget, today: LocalDate): BenchmarkGroup =
+        BenchmarkGroup(BenchmarkGroupCode.RECENT_SEASONS, recentDays(days, target, today))
 
     /** 폭을 넓혀도 10곳이 안 되면 모든 주점으로 대신하지 않고 모자란 채로 준다. */
     fun similarTablesOnly(
