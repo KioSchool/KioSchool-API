@@ -3,6 +3,7 @@ package com.kioschool.kioschoolapi.global.configuration
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.kioschool.kioschoolapi.global.bolta.api.BoltaApi
 import com.kioschool.kioschoolapi.global.discord.api.DiscordApi
+import com.kioschool.kioschoolapi.global.googleanalytics.api.GoogleAnalyticsApi
 import com.kioschool.kioschoolapi.global.portone.api.PortoneApi
 import com.kioschool.kioschoolapi.global.resend.api.ResendInboxApi
 import com.kioschool.kioschoolapi.global.turnstile.api.TurnstileApi
@@ -110,10 +111,29 @@ class RetrofitConfiguration {
             .create(ResendInboxApi::class.java)
     }
 
+    @Bean("googleAnalyticsApi")
+    fun googleAnalyticsApi(
+        okHttpClient: OkHttpClient,
+        objectMapper: ObjectMapper
+    ): GoogleAnalyticsApi {
+        return Retrofit.Builder()
+            .baseUrl("https://analyticsdata.googleapis.com/")
+            .client(
+                okHttpClient.newBuilder().apply {
+                    readTimeout(GOOGLE_ANALYTICS_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    callTimeout(GOOGLE_ANALYTICS_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                }.build()
+            )
+            .addConverterFactory(JacksonConverterFactory.create(objectMapper))
+            .build()
+            .create(GoogleAnalyticsApi::class.java)
+    }
+
     companion object {
         const val CONNECT_TIMEOUT_SECONDS = 3L
         const val CALL_TIMEOUT_SECONDS = 4L
         const val RESEND_CALL_TIMEOUT_SECONDS = 15L
         const val BOLTA_CALL_TIMEOUT_SECONDS = 8L
+        const val GOOGLE_ANALYTICS_CALL_TIMEOUT_SECONDS = 8L
     }
 }

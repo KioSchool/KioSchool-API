@@ -1,5 +1,6 @@
 package com.kioschool.kioschoolapi.domain.festivalpass.controller
 
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassFunnelDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassHistoryDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassReasonRequestBody
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassSalesDto
@@ -52,6 +53,16 @@ class SuperAdminFestivalPassController(
     @GetMapping("/sales")
     fun getSales(@RequestParam season: String): FestivalPassSalesDto {
         return superAdminFestivalPassFacade.getSales(season)
+    }
+
+    @Operation(
+        summary = "패스 화면을 본 주점 조회",
+        description = "그 시즌에 패스 화면을 본 주점과 사기를 누른 주점을 GA에서 읽어 셉니다. 한 시간 동안 저장해 두고, 오늘 것은 몇 시간 늦게 들어옵니다. " +
+            "GA에 없어도 입금을 요청한 주점은 둘 다 한 것으로 셉니다. GA를 읽지 못하면 502 ANALYTICS_UNAVAILABLE입니다."
+    )
+    @GetMapping("/funnel")
+    fun getFunnel(@RequestParam season: String): FestivalPassFunnelDto {
+        return superAdminFestivalPassFacade.getFunnel(season)
     }
 
     @Operation(summary = "입금 확인 후 발급", description = "통장에 찍힌 이름을 적고 패스를 발급합니다.")
