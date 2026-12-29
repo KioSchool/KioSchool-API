@@ -8,7 +8,7 @@ import jakarta.persistence.Enumerated
 import jakarta.persistence.Index
 import jakarta.persistence.Table
 
-// 운영 데이터의 값 변경 이력. 분석·문의 대응용으로 SQL에서만 조회한다.
+// 운영 데이터의 값 변경 이력. 통계 계산(음식이 나간 시각)과 분석·문의 대응에 쓴다.
 // 상품 하드 삭제·주점 강제 삭제를 막지 않도록 대상에 FK를 걸지 않는다.
 @Entity
 @Table(

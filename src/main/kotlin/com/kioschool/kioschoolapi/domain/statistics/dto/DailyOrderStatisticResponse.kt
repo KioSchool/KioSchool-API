@@ -32,7 +32,11 @@ data class DailyOrderStatisticResponse(
     @Schema(description = "현시점 실시간 집계 여부 (true: 당일 실시간 집계, false: 과거 확정 통계)")
     val isRealTime: Boolean,
     @Schema(description = "통계 최종 업데이트 시간")
-    val lastUpdated: LocalDateTime
+    val lastUpdated: LocalDateTime,
+    @Schema(description = "해당 영업일의 첫 주문 시각 (주문이 없거나 아직 채우지 않았으면 null)")
+    val firstOrderAt: LocalDateTime? = null,
+    @Schema(description = "해당 영업일의 마지막 주문 시각 (주문이 없거나 아직 채우지 않았으면 null)")
+    val lastOrderAt: LocalDateTime? = null
 ) {
     companion object {
         fun fromEntity(
@@ -52,7 +56,9 @@ data class DailyOrderStatisticResponse(
                 salesByHour = entity.salesByHour,
                 popularProducts = entity.popularProducts,
                 isRealTime = isRealTime,
-                lastUpdated = if (entity.updatedAt == LocalDateTime.MIN) LocalDateTime.now() else entity.updatedAt!!
+                lastUpdated = if (entity.updatedAt == LocalDateTime.MIN) LocalDateTime.now() else entity.updatedAt!!,
+                firstOrderAt = entity.firstOrderAt,
+                lastOrderAt = entity.lastOrderAt
             )
         }
     }

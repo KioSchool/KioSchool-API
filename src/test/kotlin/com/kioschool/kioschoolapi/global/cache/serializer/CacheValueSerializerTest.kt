@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.kioschool.kioschoolapi.domain.order.dto.common.OrderProductDto
 import com.kioschool.kioschoolapi.domain.product.dto.common.ProductDto
+import com.kioschool.kioschoolapi.domain.statistics.dto.DailyOrderStatisticResponse
+import com.kioschool.kioschoolapi.domain.statistics.dto.PopularProducts
 import com.kioschool.kioschoolapi.domain.workspace.dto.common.FocalPointDto
 import com.kioschool.kioschoolapi.domain.workspace.dto.common.WorkspaceImageDto
 import com.kioschool.kioschoolapi.domain.workspace.dto.common.WorkspaceSettingDto
@@ -15,6 +17,8 @@ import com.kioschool.kioschoolapi.global.configuration.CacheConfiguration
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 class CacheValueSerializerTest : DescribeSpec({
     val serializer = CacheConfiguration.cacheValueSerializer()
@@ -74,6 +78,29 @@ class CacheValueSerializerTest : DescribeSpec({
             val legacy = withoutKeys(serializer.serialize(WorkspaceSettingDto.of(WorkspaceSetting())), "usePostpaid")
 
             (serializer.deserialize(legacy) as WorkspaceSettingDto).usePostpaid shouldBe false
+        }
+
+        it("firstOrderAt, lastOrderAt이 없던 통계 캐시를 읽는다") {
+            val response = DailyOrderStatisticResponse(
+                referenceDate = LocalDate.of(2026, 5, 19),
+                totalSalesVolume = 0,
+                totalRevenue = 0L,
+                averageOrderAmount = 0,
+                totalOrders = 0,
+                averageOrdersPerTable = 0.0,
+                tableTurnoverRate = 0.0,
+                averageStayTimeMinutes = 0.0,
+                previousDayComparison = null,
+                salesByHour = emptyList(),
+                popularProducts = PopularProducts(emptyList(), emptyList(), emptyList()),
+                isRealTime = false,
+                lastUpdated = LocalDateTime.of(2026, 5, 20, 9, 5),
+                firstOrderAt = LocalDateTime.of(2026, 5, 19, 18, 0),
+                lastOrderAt = LocalDateTime.of(2026, 5, 19, 23, 0)
+            )
+            val legacy = withoutKeys(serializer.serialize(response), "firstOrderAt", "lastOrderAt")
+
+            (serializer.deserialize(legacy) as DailyOrderStatisticResponse).firstOrderAt shouldBe null
         }
     }
 })
