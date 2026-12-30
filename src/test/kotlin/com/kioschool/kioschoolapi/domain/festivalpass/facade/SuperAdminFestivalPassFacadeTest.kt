@@ -98,6 +98,7 @@ class SuperAdminFestivalPassFacadeTest : DescribeSpec({
             every { festivalPassRequestService.cancel(any(), any(), any()) } just Runs
             every { festivalPassRequestService.refund(any(), any(), any(), any()) } just Runs
             every { festivalPassRequestService.revoke(any(), any(), any(), any()) } just Runs
+            every { festivalPassRequestService.refundPass(any(), any(), any(), any()) } just Runs
 
             sut.issue("admin-login", 77L, IssueFestivalPassRequestBody(" 김하늘 "))
             sut.markDepositNotFound("admin-login", 78L)
@@ -105,6 +106,7 @@ class SuperAdminFestivalPassFacadeTest : DescribeSpec({
             sut.cancel("admin-login", 81L)
             sut.refund("admin-login", 80L, FestivalPassReasonRequestBody(" 중복 입금 "))
             sut.revoke("admin-login", 91L, FestivalPassReasonRequestBody(" 잘못 발급 "))
+            sut.refundPass("admin-login", 92L, FestivalPassReasonRequestBody(" 축제가 취소됨 "))
 
             verify(exactly = 1) {
                 festivalPassRequestService.issue(77L, "김하늘", admin.name, any())
@@ -113,6 +115,7 @@ class SuperAdminFestivalPassFacadeTest : DescribeSpec({
                 festivalPassRequestService.cancel(81L, admin.name, any())
                 festivalPassRequestService.refund(80L, "중복 입금", admin.name, any())
                 festivalPassRequestService.revoke(91L, "잘못 발급", admin.name, any())
+                festivalPassRequestService.refundPass(92L, "축제가 취소됨", admin.name, any())
             }
         }
 

@@ -180,21 +180,47 @@ class FestivalPassRequestService(
 
     @Transactional
     fun revoke(passId: Long, reason: String, handledBy: String, now: LocalDateTime) {
+        val pass = findForClosing(passId)
+
+        close(pass, FestivalPassRequestStatus.REVOKED, FestivalPassMailType.REVOKED, reason, handledBy, now)
+    }
+
+    /** 돈을 돌려준 패스를 끈다. 돌려준 금액은 요청의 amount다. */
+    @Transactional
+    fun refundPass(passId: Long, reason: String, handledBy: String, now: LocalDateTime) {
+        val pass = findForClosing(passId)
+        if (pass.request == null) throw CustomException(ErrorCode.FESTIVAL_PASS_NOT_PAID)
+
+        close(pass, FestivalPassRequestStatus.REFUNDED, FestivalPassMailType.PASS_REFUNDED, reason, handledBy, now)
+    }
+
+    private fun findForClosing(passId: Long): FestivalPass {
         val pass = passRepository.findByIdForUpdate(passId)
             ?: throw CustomException(ErrorCode.FESTIVAL_PASS_NOT_FOUND)
         if (pass.revokedAt != null) {
             throw CustomException(ErrorCode.FESTIVAL_PASS_REQUEST_ALREADY_HANDLED)
         }
 
+        return pass
+    }
+
+    private fun close(
+        pass: FestivalPass,
+        requestStatus: FestivalPassRequestStatus,
+        mailType: FestivalPassMailType,
+        reason: String,
+        handledBy: String,
+        now: LocalDateTime
+    ) {
         pass.revokedAt = now
         pass.revokedBy = handledBy
         pass.revokedReason = reason
         // 지연 로딩이라 id만 읽으면 요청은 아직 읽히지 않는다
         val request = pass.request?.let { requestRepository.findByIdForUpdate(it.id) }
-        request?.handle(FestivalPassRequestStatus.REVOKED, handledBy, now, reason)
+        request?.handle(requestStatus, handledBy, now, reason)
         eventPublisher.publishEvent(
             FestivalPassMailEvent(
-                type = FestivalPassMailType.REVOKED,
+                type = mailType,
                 userId = pass.user.id,
                 workspaceId = pass.workspaceId,
                 amount = request?.amount ?: 0,

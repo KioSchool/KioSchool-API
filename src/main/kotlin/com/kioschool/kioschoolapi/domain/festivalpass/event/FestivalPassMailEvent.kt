@@ -3,7 +3,7 @@ package com.kioschool.kioschoolapi.domain.festivalpass.event
 import com.kioschool.kioschoolapi.global.logging.annotation.LogMasked
 import java.time.LocalDate
 
-enum class FestivalPassMailType { ISSUED, ISSUED_FREE, DEPOSIT_NOT_FOUND, REFUNDED, REVOKED }
+enum class FestivalPassMailType { ISSUED, ISSUED_FREE, DEPOSIT_NOT_FOUND, REFUNDED, PASS_REFUNDED, REVOKED }
 
 data class FestivalPassMailEvent(
     val type: FestivalPassMailType,

@@ -47,6 +47,18 @@ class FestivalPassSalesTest : DescribeSpec({
             FestivalPassSales.calculate(listOf(refunded, again), emptyList(), 0).requestedCount shouldBe 1
         }
 
+        it("발급한 뒤에 환불한 패스는 판매와 매출에서 빼고 환불로 센다") {
+            val refunded = fixtureRequest(11L, FestivalPassRequestStatus.REFUNDED, handledAt = noon)
+            val pass = fixturePass(21L, refunded).apply { revokedAt = noon }
+
+            val sales = FestivalPassSales.calculate(listOf(refunded, issued(12L, 18)), listOf(pass), 0)
+
+            sales.issuedCount shouldBe 1
+            sales.revenue shouldBe 4900L
+            sales.refundedCount shouldBe 1
+            sales.freeIssuedCount shouldBe 0
+        }
+
         it("발급이 하나도 없으면 걸린 시간은 비운다") {
             val requested = fixtureRequest(11L, FestivalPassRequestStatus.REQUESTED)
 

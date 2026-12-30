@@ -540,6 +540,63 @@ class FestivalPassRequestServiceTest : DescribeSpec({
         }
     }
 
+    describe("refundPass") {
+        it("발급한 뒤에 환불하면 패스를 끄고 요청을 환불로 남긴다") {
+            val found = found(FestivalPassRequestStatus.ISSUED)
+            val issued = pass(found)
+            every { passRepository.findByIdForUpdate(91L) } returns issued
+
+            sut.refundPass(91L, "축제가 취소됨", "박운영", now)
+
+            issued.revokedAt shouldBe now
+            issued.revokedBy shouldBe "박운영"
+            issued.revokedReason shouldBe "축제가 취소됨"
+            found.status shouldBe FestivalPassRequestStatus.REFUNDED
+            found.amount shouldBe 4500
+            found.handledAt shouldBe now
+            found.handledBy shouldBe "박운영"
+            found.handledReason shouldBe "축제가 취소됨"
+            verifyOrder {
+                passRepository.findByIdForUpdate(91L)
+                requestRepository.findByIdForUpdate(77L)
+            }
+            verify(exactly = 1) {
+                eventPublisher.publishEvent(mail(FestivalPassMailType.PASS_REFUNDED, 208L, 4500, "K207"))
+            }
+        }
+
+        it("무료 패스는 돌려줄 돈이 없어 환불하지 않는다") {
+            val issued = pass(null)
+            every { passRepository.findByIdForUpdate(91L) } returns issued
+
+            shouldThrow<CustomException> { sut.refundPass(91L, "축제가 취소됨", "박운영", now) }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_NOT_PAID
+
+            issued.revokedAt shouldBe null
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
+        }
+
+        it("이미 취소하거나 환불한 패스는 다시 환불하지 않는다") {
+            val found = found(FestivalPassRequestStatus.REVOKED)
+            val issued = pass(found).apply { revokedAt = now.minusHours(1) }
+            every { passRepository.findByIdForUpdate(91L) } returns issued
+
+            shouldThrow<CustomException> { sut.refundPass(91L, "축제가 취소됨", "박운영", now) }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUEST_ALREADY_HANDLED
+
+            issued.revokedAt shouldBe now.minusHours(1)
+            found.status shouldBe FestivalPassRequestStatus.REVOKED
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
+        }
+
+        it("없는 패스면 없다고 한다") {
+            every { passRepository.findByIdForUpdate(92L) } returns null
+
+            shouldThrow<CustomException> { sut.refundPass(92L, "축제가 취소됨", "박운영", now) }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_NOT_FOUND
+        }
+    }
+
     describe("revoke") {
         it("돈 낸 패스를 취소하면 요청도 취소로 바뀐다") {
             val found = found(FestivalPassRequestStatus.ISSUED)
