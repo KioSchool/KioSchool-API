@@ -13,6 +13,7 @@ interface WorkspaceTableRepository : JpaRepository<WorkspaceTable, Long> {
     fun findAllByWorkspaceOrderByTableNumber(workspace: Workspace): List<WorkspaceTable>
     fun countAllByWorkspace(workspace: Workspace): Long
     fun findAllByOrderSessionIsNotNull(): List<WorkspaceTable>
+    fun findAllByWorkspaceIdAndOrderSessionIsNotNull(workspaceId: Long): List<WorkspaceTable>
     fun countByOrderSessionIsNotNull(): Long
 
     @Query("select count(distinct t.workspace.id) from WorkspaceTable t where t.orderSession is not null")

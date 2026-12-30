@@ -10,6 +10,8 @@ import com.kioschool.kioschoolapi.domain.workspace.repository.WorkspaceRepositor
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.*
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDate
 import java.util.Optional
 
@@ -24,7 +26,8 @@ class SchedulerDailyStatisticsTest : DescribeSpec({
         workspaceRepository,
         statisticsCalculator,
         dailyOrderStatisticRepository,
-        mockk()
+        mockk(),
+        TransactionTemplate(mockk<PlatformTransactionManager>(relaxed = true))
     )
 
     val workspace = mockk<Workspace>()
