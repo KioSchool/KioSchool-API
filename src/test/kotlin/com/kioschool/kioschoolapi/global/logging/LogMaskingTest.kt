@@ -28,6 +28,12 @@ class LogMaskingTest : DescribeSpec({
             LogMasking.maskValue("token", "abc") shouldBe LogMasking.MASK
         }
 
+        it("입금자 이름 두 칸과 검색어를 가린다") {
+            listOf("reportedDepositorName", "bankDepositorName", "keyword").forEach {
+                LogMasking.maskValue(it, "김하늘") shouldBe LogMasking.MASK
+            }
+        }
+
         it("hides the kakaopay link because it carries the account number") {
             LogMasking.maskValue(
                 "kakaoPayAccountUrl",

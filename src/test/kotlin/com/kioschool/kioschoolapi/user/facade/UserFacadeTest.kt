@@ -6,6 +6,9 @@ import com.kioschool.kioschoolapi.domain.account.event.AccountChangedEvent
 import com.kioschool.kioschoolapi.domain.account.event.AccountSnapshot
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.domain.email.service.EmailService
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassDto
+import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassStatus
+import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.user.entity.AcquisitionSurvey
 import com.kioschool.kioschoolapi.domain.user.entity.User
 import com.kioschool.kioschoolapi.domain.email.service.SchoolResolver
@@ -48,6 +51,7 @@ class UserFacadeTest : DescribeSpec({
     val eventPublisher = mockk<ApplicationEventPublisher>(relaxed = true)
     val mailSignatureService = mockk<MailSignatureService>(relaxed = true)
     val workspaceService = mockk<WorkspaceService>()
+    val festivalPassService = mockk<FestivalPassService>(relaxUnitFun = true)
 
     val sut = UserFacade(
         userService,
@@ -60,6 +64,7 @@ class UserFacadeTest : DescribeSpec({
         eventPublisher,
         mailSignatureService,
         workspaceService,
+        festivalPassService,
     )
 
     fun MockHttpServletResponse.setCookies() = getHeaders("Set-Cookie")
@@ -702,6 +707,38 @@ class UserFacadeTest : DescribeSpec({
         }
     }
 
+    describe("getMyUser") {
+        val festivalPassDto = FestivalPassDto(
+            season = "2027-SPRING",
+            status = FestivalPassStatus.NONE,
+            price = 4900,
+            regularPrice = 9900,
+            expiresOn = null,
+            issuedAt = null,
+            issuedSeasons = emptyList(),
+            request = null
+        )
+
+        fun stubUser() {
+            every { userService.getUser("test") } returns SampleEntity.user
+            every { festivalPassService.getStatus(SampleEntity.user, any()) } returns festivalPassDto
+        }
+
+        it("내 정보에는 축제 패스 상태가 들어간다") {
+            stubUser()
+
+            sut.getMyUser("test").festivalPass shouldBe festivalPassDto
+        }
+
+        it("다른 곳에서 쓰는 내 정보에는 들어가지 않는다") {
+            stubUser()
+
+            sut.getUser("test").festivalPass shouldBe null
+
+            verify(exactly = 0) { festivalPassService.getStatus(any(), any()) }
+        }
+    }
+
     describe("recordPrivacyConsent") {
         it("동의를 기록하고 더는 묻지 않는 사용자 정보를 돌려준다") {
             val user = User(
@@ -760,6 +797,25 @@ class UserFacadeTest : DescribeSpec({
             response.setCookies().size shouldBe 2
         }
 
+        it("탈퇴하면 입금한 사람 이름을 지운다") {
+            val user = withdrawingUser()
+
+            every { userService.getUser("kimop") } returns user
+            every { userService.checkPassword(user, "pw") } just Runs
+            every { userSessionService.deleteAllOf(user) } just Runs
+            every { emailService.deleteAllEmailCodes("kim@korea.ac.kr") } just Runs
+            every { userService.withdraw(user, any()) } returns user
+            every { discordService.sendUserWithdraw(user.id, 0) } just Runs
+
+            sut.withdraw("kimop", "pw", MockHttpServletResponse())
+
+            verifyOrder {
+                festivalPassService.clearDepositorNames(user)
+                userService.withdraw(user, any())
+            }
+            verify(exactly = 1) { festivalPassService.clearDepositorNames(user) }
+        }
+
         it("계좌가 있던 주인이 탈퇴하면 주인인 주점들에 계좌가 없어진 것을 알린다") {
             val user = withdrawingUser().apply {
                 account = Account(Bank(name = "KB국민은행", code = "004"), "12345678901234", "김운영", tossAccountUrl = "toss")
@@ -797,6 +853,7 @@ class UserFacadeTest : DescribeSpec({
             ex.errorCode shouldBe ErrorCode.LOGIN_FAILED
             verify(exactly = 0) { userSessionService.deleteAllOf(any()) }
             verify(exactly = 0) { userService.withdraw(any(), any()) }
+            verify(exactly = 0) { festivalPassService.clearDepositorNames(any()) }
         }
 
         // 수동 가입한 고등학생처럼 이메일이 없는 계정도 있다

@@ -27,6 +27,10 @@ object LogMasking {
         "tossAccountUrl",
         "kakaoPayAccountUrl",
         "ownerName",
+        "reportedDepositorName",
+        "bankDepositorName",
+        // 검색어는 사람 이름일 수 있다
+        "keyword",
         // 문의·답변 본문과 가입 경로 설문의 자유 입력
         "subject",
         "content",

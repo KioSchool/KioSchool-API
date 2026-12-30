@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <title th:text="${heading}">축제 패스</title>
+</head>
+<body style="margin:0;padding:24px;background:#f6f7f9;font-family:'Apple SD Gothic Neo', 'NanumGothic', 'Malgun Gothic', 'Inter', sans-serif;">
+<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">
+  <h1 style="margin:0 0 16px;font-size:20px;color:#111827;" th:text="${heading}">제목</h1>
+  <p style="margin:0 0 24px;font-size:14px;line-height:1.7;color:#4b5563;" th:text="${body}">본문</p>
+  <table th:if="${!rows.isEmpty()}" style="width:100%;border-collapse:collapse;font-size:14px;color:#374151;">
+    <tr th:each="row : ${rows}">
+      <td style="padding:8px 0;color:#6b7280;width:128px;" th:text="${row.first}">항목</td>
+      <td style="padding:8px 0;" th:text="${row.second}">값</td>
+    </tr>
+  </table>
+  <p th:if="${buttonLabel != null}" style="margin:24px 0 0;">
+    <a style="display:inline-block;padding:12px 24px;border-radius:8px;background:#eb6d09;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;"
+       th:href="${buttonUrl}" th:text="${buttonLabel}">버튼</a>
+  </p>
+  <p style="margin:24px 0 0;font-size:12px;color:#9ca3af;">
+    궁금한 점은 키오스쿨 문의하기로 보내 주시기 바랍니다.
+  </p>
+</div>
+</body>
+</html>
