@@ -5,7 +5,6 @@ import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassRequest
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassSeason
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestStatus
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassStatus
-import com.kioschool.kioschoolapi.domain.festivalpass.property.FestivalPassProperties
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRequestRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassSeasonRepository
@@ -32,8 +31,7 @@ class FestivalPassServiceTest : DescribeSpec({
     val seasonRepository = mockk<FestivalPassSeasonRepository>()
     val requestRepository = mockk<FestivalPassRequestRepository>()
     val passRepository = mockk<FestivalPassRepository>()
-    val properties = FestivalPassProperties()
-    val sut = FestivalPassService(seasonRepository, requestRepository, passRepository, properties)
+    val sut = FestivalPassService(seasonRepository, requestRepository, passRepository)
 
     // 시즌과 계정 ID를 다르게 둬야 두 인자를 바꿔 넘긴 것이 드러난다
     val user = fixtureUser(41L)
@@ -91,12 +89,6 @@ class FestivalPassServiceTest : DescribeSpec({
     beforeTest {
         clearMocks(seasonRepository, requestRepository, passRepository)
         springRow()
-        properties.account = FestivalPassProperties.Account().apply {
-            bankName = "은행"
-            bankCode = "999"
-            accountNumber = "계좌"
-            accountHolder = "예금주"
-        }
         every { passRepository.findIssued(any()) } returns emptyList()
         every { requestRepository.findFirstByUserIdAndSeasonIdAndStatusIn(any(), any(), any()) } returns null
     }
@@ -212,36 +204,6 @@ class FestivalPassServiceTest : DescribeSpec({
 
             result.status shouldBe FestivalPassStatus.NONE
             result.season shouldBe "2027-SPRING"
-        }
-    }
-
-    describe("계좌 설정") {
-        val blanks = listOf<Pair<String, FestivalPassProperties.Account.() -> Unit>>(
-            "은행 이름" to { bankName = "" },
-            "은행 코드" to { bankCode = " " },
-            "계좌번호" to { accountNumber = "" },
-            "예금주" to { accountHolder = "" }
-        )
-
-        blanks.forEach { (label, blank) ->
-            it("${label}이(가) 비어 있으면 파는 시즌이 없다") {
-                properties.account.blank()
-
-                sut.findSeasonOnSale(LocalDate.of(2027, 5, 20)) shouldBe null
-                sut.getStatus(user, at(5, 20, 12)).status shouldBe FestivalPassStatus.NOT_ON_SALE
-            }
-        }
-
-        it("계좌가 덜 설정되면 패스 없이 31개로 늘린다") {
-            properties.account.accountNumber = ""
-            val workspace = Workspace(
-                name = "컴공 주점",
-                owner = SampleEntity.userWithId(5L),
-                workspaceSetting = WorkspaceSetting(),
-                tableCount = 20
-            )
-
-            shouldNotThrowAny { sut.checkTableCount(user, workspace, 31, LocalDate.of(2027, 5, 20)) }
         }
     }
 

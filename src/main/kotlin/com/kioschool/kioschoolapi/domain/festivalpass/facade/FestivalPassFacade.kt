@@ -4,12 +4,10 @@ import com.kioschool.kioschoolapi.domain.festival.service.FestivalFinder
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalPosition
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.CreateFestivalPassRequestBody
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassDto
-import com.kioschool.kioschoolapi.domain.festivalpass.dto.PaymentAccountDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.PaymentInfoDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.ReportDepositorNameRequestBody
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassSeason
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassStatus
-import com.kioschool.kioschoolapi.domain.festivalpass.property.FestivalPassProperties
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassRequestService
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.user.entity.User
@@ -30,8 +28,7 @@ class FestivalPassFacade(
     private val workspaceService: WorkspaceService,
     private val festivalPassService: FestivalPassService,
     private val festivalPassRequestService: FestivalPassRequestService,
-    private val festivalFinder: FestivalFinder,
-    private val properties: FestivalPassProperties
+    private val festivalFinder: FestivalFinder
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -40,7 +37,7 @@ class FestivalPassFacade(
         val (user, workspace) = findOwned(username, workspaceId)
         val season = seasonOnSale(now)
         val status = festivalPassService.getStatus(user, now)
-        // 이미 산 계정이 또 입금하지 않게 계좌를 주지 않는다
+        // 이미 산 계정이 또 입금하지 않게 막는다
         if (status.status == FestivalPassStatus.ACTIVE) {
             throw CustomException(ErrorCode.FESTIVAL_PASS_ALREADY_ACTIVE)
         }
@@ -50,8 +47,7 @@ class FestivalPassFacade(
         return PaymentInfoDto(
             amount = request?.amount ?: season.price,
             depositorName = request?.depositorName
-                ?: FestivalPassRequestService.depositorNameOf(workspace.id),
-            account = paymentAccount()
+                ?: FestivalPassRequestService.depositorNameOf(workspace.id)
         )
     }
 
@@ -102,12 +98,4 @@ class FestivalPassFacade(
     private fun seasonOnSale(now: LocalDateTime): FestivalPassSeason =
         festivalPassService.findSeasonOnSale(BusinessDay.of(now))
             ?: throw CustomException(ErrorCode.FESTIVAL_PASS_NOT_ON_SALE)
-
-    private fun paymentAccount(): PaymentAccountDto {
-        val account = properties.account
-
-        return PaymentAccountDto(
-            account.bankName, account.bankCode, account.accountNumber, account.accountHolder
-        )
-    }
 }

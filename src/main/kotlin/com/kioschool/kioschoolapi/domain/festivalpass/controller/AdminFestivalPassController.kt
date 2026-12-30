@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*
 class AdminFestivalPassController(
     private val festivalPassFacade: FestivalPassFacade
 ) {
-    @Operation(summary = "축제 패스 입금 정보", description = "받는 계좌와 입금할 때 적을 이름을 조회합니다.")
+    @Operation(summary = "축제 패스 입금 정보", description = "입금할 금액과 입금할 때 적을 이름을 조회합니다.")
     @GetMapping("/payment-info")
     fun getPaymentInfo(
         @AdminUsername username: String,

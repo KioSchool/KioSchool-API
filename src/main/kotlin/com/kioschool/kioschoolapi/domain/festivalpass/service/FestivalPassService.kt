@@ -6,7 +6,6 @@ import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassRequestDto
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassSeason
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestStatus
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassStatus
-import com.kioschool.kioschoolapi.domain.festivalpass.property.FestivalPassProperties
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRequestRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassSeasonRepository
@@ -16,7 +15,6 @@ import com.kioschool.kioschoolapi.global.common.enums.UserRole
 import com.kioschool.kioschoolapi.global.common.util.BusinessDay
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
-import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -26,23 +24,12 @@ import java.time.LocalDateTime
 class FestivalPassService(
     private val seasonRepository: FestivalPassSeasonRepository,
     private val requestRepository: FestivalPassRequestRepository,
-    private val passRepository: FestivalPassRepository,
-    private val properties: FestivalPassProperties
+    private val passRepository: FestivalPassRepository
 ) {
-    private val log = LoggerFactory.getLogger(javaClass)
-
-    /** 파는지는 여기서만 정한다. 돈을 받을 계좌가 덜 설정되면 팔지 않는 것으로 본다. */
-    fun findSeasonOnSale(today: LocalDate): FestivalPassSeason? {
-        val season = seasonRepository.findFirstByStartsOnLessThanEqualAndEndsOnGreaterThanEqual(today, today)
+    /** 파는지는 여기서만 정한다. */
+    fun findSeasonOnSale(today: LocalDate): FestivalPassSeason? =
+        seasonRepository.findFirstByStartsOnLessThanEqualAndEndsOnGreaterThanEqual(today, today)
             ?.takeIf { it.onSaleFrom <= today }
-            ?: return null
-        if (!properties.account.isComplete()) {
-            log.error("festival pass account is not configured")
-            return null
-        }
-
-        return season
-    }
 
     fun getStatus(user: User, now: LocalDateTime): FestivalPassDto {
         val season = findSeasonOnSale(BusinessDay.of(now))

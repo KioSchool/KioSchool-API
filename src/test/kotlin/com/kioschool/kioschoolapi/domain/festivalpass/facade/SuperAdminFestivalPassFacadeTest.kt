@@ -9,7 +9,6 @@ import com.kioschool.kioschoolapi.domain.festival.service.FestivalPosition
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassWorkspaceDto
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPass
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestStatus
-import com.kioschool.kioschoolapi.domain.festivalpass.property.FestivalPassProperties
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRequestRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassSeasonRepository
@@ -151,7 +150,7 @@ class SuperAdminFestivalPassFacadeTest : DescribeSpec({
             val closed = SuperAdminFestivalPassFacade(
                 userService,
                 workspaceService,
-                FestivalPassService(seasonRepository, requestRepository, passRepository, FestivalPassProperties()),
+                FestivalPassService(seasonRepository, requestRepository, passRepository),
                 festivalPassRequestService,
                 requestRepository,
                 passRepository,

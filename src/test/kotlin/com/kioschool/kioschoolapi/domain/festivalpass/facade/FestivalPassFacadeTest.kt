@@ -11,8 +11,6 @@ import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassRequestDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.ReportDepositorNameRequestBody
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassSeason
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassStatus
-import com.kioschool.kioschoolapi.domain.festivalpass.property.FestivalPassProperties
-import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassSeasonRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassRequestService
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.user.service.UserService
@@ -38,14 +36,12 @@ class FestivalPassFacadeTest : DescribeSpec({
     val festivalPassService = mockk<FestivalPassService>()
     val festivalPassRequestService = mockk<FestivalPassRequestService>()
     val festivalFinder = mockk<FestivalFinder>()
-    val properties = FestivalPassProperties()
     val sut = FestivalPassFacade(
         userService,
         workspaceService,
         festivalPassService,
         festivalPassRequestService,
-        festivalFinder,
-        properties
+        festivalFinder
     )
 
     val owner = SampleEntity.otherUser.apply { setId(31L) }
@@ -96,12 +92,6 @@ class FestivalPassFacadeTest : DescribeSpec({
     }
 
     beforeTest {
-        properties.account = FestivalPassProperties.Account().apply {
-            bankName = "은행"
-            bankCode = "999"
-            accountNumber = "계좌"
-            accountHolder = "예금주"
-        }
         every { festivalPassService.findSeasonOnSale(any()) } returns season
         every { festivalFinder.find(any(), any()) } returns emptyList()
     }
@@ -117,10 +107,6 @@ class FestivalPassFacadeTest : DescribeSpec({
 
             info.amount shouldBe 4900
             info.depositorName shouldBe "K208"
-            info.account.bankName shouldBe "은행"
-            info.account.bankCode shouldBe "999"
-            info.account.accountNumber shouldBe "계좌"
-            info.account.accountHolder shouldBe "예금주"
         }
 
         it("다른 주점에서 열어도 처음 요청의 이름을 준다") {
@@ -133,7 +119,7 @@ class FestivalPassFacadeTest : DescribeSpec({
             info.amount shouldBe 4500
         }
 
-        it("이미 패스를 쓰고 있으면 계좌를 주지 않는다") {
+        it("이미 패스를 쓰고 있으면 또 입금하지 않게 막는다") {
             loginAs("owner", 208L)
             every { festivalPassService.getStatus(owner, any()) } returns
                 status().copy(status = FestivalPassStatus.ACTIVE)
@@ -150,44 +136,11 @@ class FestivalPassFacadeTest : DescribeSpec({
                 .errorCode shouldBe ErrorCode.FESTIVAL_PASS_NOT_ON_SALE
         }
 
-        it("멤버에게는 계좌를 주지 않는다") {
+        it("멤버는 살 수 없다고 한다") {
             loginAs("member", 208L)
 
             shouldThrow<CustomException> { sut.getPaymentInfo("member", 208L) }
                 .errorCode shouldBe ErrorCode.FESTIVAL_PASS_OWNER_ONLY
-        }
-    }
-
-    describe("계좌 설정이 비어 있으면") {
-        // 파는지는 서비스가 정하므로 진짜 서비스를 끼운다
-        val seasonRepository = mockk<FestivalPassSeasonRepository>()
-        val service = FestivalPassService(seasonRepository, mockk(), mockk(), properties)
-        val closed = FestivalPassFacade(
-            userService, workspaceService, service, festivalPassRequestService, festivalFinder, properties
-        )
-
-        fun closeAccount() {
-            loginAs("owner", 208L)
-            properties.account.accountNumber = ""
-            every {
-                seasonRepository.findFirstByStartsOnLessThanEqualAndEndsOnGreaterThanEqual(any(), any())
-            } returns season
-        }
-
-        it("계좌를 주지 않는다") {
-            closeAccount()
-
-            shouldThrow<CustomException> { closed.getPaymentInfo("owner", 208L) }
-                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_NOT_ON_SALE
-        }
-
-        it("요청을 받지 않는다") {
-            closeAccount()
-
-            shouldThrow<CustomException> { closed.submitRequest("owner", body()) }
-                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_NOT_ON_SALE
-
-            verify(exactly = 0) { festivalPassRequestService.submit(any(), any(), any(), any(), any(), any()) }
         }
     }
 
