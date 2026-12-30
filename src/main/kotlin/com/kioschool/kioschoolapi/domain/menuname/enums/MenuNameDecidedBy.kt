@@ -4,6 +4,6 @@ package com.kioschool.kioschoolapi.domain.menuname.enums
 enum class MenuNameDecidedBy {
     AI,
 
-    /** 사람이 SQL로 고친 것. 규칙과 AI보다 앞선다. */
+    /** 슈퍼어드민이 옮긴 것. 규칙과 AI보다 앞선다. */
     MANUAL
 }

@@ -3,7 +3,11 @@ package com.kioschool.kioschoolapi.domain.menuname.service
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.kioschool.kioschoolapi.domain.menuname.dto.MenuNameCandidate
-import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroup
+import com.kioschool.kioschoolapi.domain.menuname.entity.MenuGroup
+import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroupCode
+import com.kioschool.kioschoolapi.domain.menuname.enums.MenuKind
+import com.kioschool.kioschoolapi.factory.menuGroup
+import com.kioschool.kioschoolapi.factory.seededMenuGroups
 import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.core.spec.style.DescribeSpec
@@ -53,11 +57,13 @@ class MenuNameClassifierTest : DescribeSpec({
     val candidates = listOf(MenuNameCandidate("교수님의눈물", 9000), MenuNameCandidate("별밤", 12000))
 
     it("이름마다 고른 묶음을 준다. 모른다고 한 이름은 null이다") {
-        sut.classify(candidates) shouldBe mapOf("교수님의눈물" to MenuGroup.RAMYEON, "별밤" to null)
+        sut.classify(candidates, seededMenuGroups) shouldBe mapOf("교수님의눈물" to menuGroup(MenuGroupCode.RAMYEON), "별밤" to null)
     }
 
-    it("메뉴 이름과 가격만 보내고, 답은 정해 둔 묶음에서만 고르게 한다") {
-        sut.classify(candidates)
+    it("메뉴 이름과 가격만 보내고, 답은 테이블에 있는 묶음에서만 고르게 한다") {
+        val groups = seededMenuGroups + MenuGroup("added-1", "오믈렛", MenuKind.FOOD, comparable = true)
+
+        sut.classify(candidates, groups)
 
         val request = requests.single()
         authorizations.single() shouldBe "Bearer test-key"
@@ -65,19 +71,19 @@ class MenuNameClassifierTest : DescribeSpec({
         request["messages"].single()["content"].asText() shouldBe "1\t교수님의눈물\t9000\n2\t별밤\t12000"
         val choices = request["output_config"]["format"]["schema"]
             .at("/properties/answers/items/properties/menu/enum").map { it.asText() }
-        choices shouldBe MenuGroup.entries.map { it.label } + "모름"
+        choices shouldBe groups.map { it.label } + "모름"
     }
 
     it("묻지 않은 번호와 목록에 없는 답은 버린다") {
         answer = """{"answers":[{"number":1,"menu":"탕후루"},{"number":2,"menu":"황도"},{"number":7,"menu":"라면"}]}"""
 
-        sut.classify(candidates) shouldBe mapOf("별밤" to MenuGroup.CANNED_PEACH)
+        sut.classify(candidates, seededMenuGroups) shouldBe mapOf("별밤" to menuGroup(MenuGroupCode.CANNED_PEACH))
     }
 
     it("끝까지 답하지 못했으면 쓰지 않는다") {
         stopReason = "max_tokens"
 
-        shouldThrowAny { sut.classify(candidates) }.message shouldContain "max_tokens"
+        shouldThrowAny { sut.classify(candidates, seededMenuGroups) }.message shouldContain "max_tokens"
     }
 
     it("키가 없으면 꺼져 있다") {

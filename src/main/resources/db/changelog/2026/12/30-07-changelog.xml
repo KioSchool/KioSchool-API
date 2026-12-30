@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS"
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+  <!-- 이름이 달라도 같은 메뉴로 보는 묶음. menu_name과 menu_price_benchmark의 menu_group이 code를 가리킨다. -->
+  <changeSet author="ji-inpark" id="menu-group-1">
+    <createTable tableName="menu_group">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="code" type="VARCHAR(40)">
+        <constraints nullable="false" unique="true" uniqueConstraintName="uk_menu_group_code"/>
+      </column>
+      <column name="label" type="VARCHAR(40)">
+        <constraints nullable="false" unique="true" uniqueConstraintName="uk_menu_group_label"/>
+      </column>
+      <column name="kind" type="VARCHAR(20)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="comparable" type="BOOLEAN">
+        <constraints nullable="false"/>
+      </column>
+      <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+    </createTable>
+  </changeSet>
+
+  <!-- 처음 넣는 묶음. 뒤에 더하는 묶음은 슈퍼어드민이 만든다. -->
+  <changeSet author="ji-inpark" id="menu-group-2">
+    <sql>
+      INSERT INTO menu_group (code, label, kind, comparable, created_at, updated_at) VALUES
+      ('ENTRY_FEE', '자리 값', 'ENTRY_FEE', false, now(), now()),
+      ('NOT_FOOD', '음식 아님', 'OTHER', false, now(), now()),
+      ('SET_MENU', '세트', 'FOOD', false, now(), now()),
+      ('DRINK', '음료·술', 'DRINK', false, now(), now()),
+      ('EXTRA', '추가', 'FOOD', false, now(), now()),
+      ('JJAPAGETTI', '짜파게티', 'FOOD', true, now(), now()),
+      ('TOFU_KIMCHI', '두부김치', 'FOOD', true, now(), now()),
+      ('TTEOKBOKKI', '떡볶이', 'FOOD', true, now(), now()),
+      ('SOTTEOK', '소떡소떡', 'FOOD', true, now(), now()),
+      ('BULDAK_NOODLES', '불닭볶음면', 'FOOD', true, now(), now()),
+      ('JJAMPPONG', '짬뽕', 'FOOD', true, now(), now()),
+      ('RAMYEON', '라면', 'FOOD', true, now(), now()),
+      ('UDON', '우동', 'FOOD', true, now(), now()),
+      ('FISH_CAKE_SOUP', '어묵탕', 'FOOD', true, now(), now()),
+      ('CHICKEN_SKEWER', '닭꼬치', 'FOOD', true, now(), now()),
+      ('CHICKEN_FEET', '닭발', 'FOOD', true, now(), now()),
+      ('CHICKEN', '치킨·닭강정', 'FOOD', true, now(), now()),
+      ('MALA_XIANGGUO', '마라샹궈', 'FOOD', true, now(), now()),
+      ('SPICY_PORK', '제육볶음', 'FOOD', true, now(), now()),
+      ('FRIES', '감자튀김', 'FOOD', true, now(), now()),
+      ('SAUSAGE', '소시지', 'FOOD', true, now(), now()),
+      ('CORN_CHEESE', '콘치즈', 'FOOD', true, now(), now()),
+      ('NACHO', '나초', 'FOOD', true, now(), now()),
+      ('PUNCH', '화채', 'FOOD', true, now(), now()),
+      ('RICE_BALL', '주먹밥', 'FOOD', true, now(), now()),
+      ('GOLBAENGI', '골뱅이무침', 'FOOD', true, now(), now()),
+      ('CANNED_PEACH', '황도', 'FOOD', true, now(), now()),
+      ('BEAN_SPROUT_STIR_FRY', '숙주볶음', 'FOOD', true, now(), now()),
+      ('FRIED_RICE', '볶음밥', 'FOOD', true, now(), now()),
+      ('PORK_BELLY', '삼겹살', 'FOOD', true, now(), now()),
+      ('DRIED_SNACK', '먹태·쥐포', 'FOOD', true, now(), now()),
+      ('EGG_ROLL', '계란말이', 'FOOD', true, now(), now()),
+      ('STEAMED_EGG', '계란찜', 'FOOD', true, now(), now()),
+      ('KIMCHI_PANCAKE', '김치전', 'FOOD', true, now(), now()),
+      ('SCALLION_PANCAKE', '파전·부추전', 'FOOD', true, now(), now()),
+      ('POTATO_PANCAKE', '감자전', 'FOOD', true, now(), now()),
+      ('RAW_BEEF', '육회', 'FOOD', true, now(), now()),
+      ('DUMPLING', '만두', 'FOOD', true, now(), now()),
+      ('KIMCHI_STEW', '김치찌개', 'FOOD', true, now(), now()),
+      ('SOFT_TOFU_STEW', '순두부찌개', 'FOOD', true, now(), now()),
+      ('SAUSAGE_STEW', '부대찌개', 'FOOD', true, now(), now()),
+      ('COLD_MUK_SOUP', '묵사발', 'FOOD', true, now(), now()),
+      ('COLD_NOODLES', '냉면', 'FOOD', true, now(), now()),
+      ('KIMCHI_NOODLES', '김치말이국수', 'FOOD', true, now(), now()),
+      ('SUNDAE', '순대·곱창', 'FOOD', true, now(), now()),
+      ('PIZZA', '피자', 'FOOD', true, now(), now()),
+      ('OKONOMIYAKI', '오코노미야끼', 'FOOD', true, now(), now()),
+      ('TAKOYAKI', '타코야끼', 'FOOD', true, now(), now()),
+      ('TOAST', '토스트', 'FOOD', true, now(), now()),
+      ('CANAPE', '카나페', 'FOOD', true, now(), now()),
+      ('SHAVED_ICE', '빙수', 'FOOD', true, now(), now()),
+      ('SHERBET', '샤베트', 'FOOD', true, now(), now()),
+      ('SUGAR_TOMATO', '설탕토마토', 'FOOD', true, now(), now()),
+      ('OTHER_FOOD', '그 밖의 음식', 'FOOD', false, now(), now());
+    </sql>
+  </changeSet>
+
+</databaseChangeLog>

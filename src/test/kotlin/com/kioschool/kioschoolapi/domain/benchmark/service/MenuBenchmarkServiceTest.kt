@@ -8,14 +8,14 @@ import com.kioschool.kioschoolapi.domain.benchmark.dto.PopularMenuDto
 import com.kioschool.kioschoolapi.domain.benchmark.entity.MenuPriceBenchmark
 import com.kioschool.kioschoolapi.domain.benchmark.repository.MenuPriceBenchmarkRepository
 import com.kioschool.kioschoolapi.domain.menuname.dto.MenuNameCandidate
-import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroup
+import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroupCode
 import com.kioschool.kioschoolapi.domain.menuname.enums.MenuKind
-import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameDictionary
 import com.kioschool.kioschoolapi.domain.order.repository.OrderProductRepository
 import com.kioschool.kioschoolapi.domain.product.entity.SetComponent
 import com.kioschool.kioschoolapi.domain.product.repository.ProductRepository
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
 import com.kioschool.kioschoolapi.factory.SampleEntity
+import com.kioschool.kioschoolapi.factory.menuNameDictionary
 import com.kioschool.kioschoolapi.global.common.enums.ProductStatus
 import com.kioschool.kioschoolapi.global.common.enums.UnavailableReason
 import io.kotest.core.spec.style.DescribeSpec
@@ -31,19 +31,19 @@ class MenuBenchmarkServiceTest : DescribeSpec({
     val sut = MenuBenchmarkService(productRepository, priceRepository, statisticRepository, orderProductRepository)
 
     val workspace = SampleEntity.newWorkspace(1)
-    val dictionary = MenuNameDictionary(emptyList())
+    val dictionary = menuNameDictionary()
     val date = LocalDate.of(2026, 5, 20)
     val today = LocalDate.of(2026, 9, 20)
 
-    fun price(group: MenuGroup, workspaceCount: Int = 38) =
-        MenuPriceBenchmark(group, workspaceCount, 14_000, 15_000, 18_000, quantityShare = 0.07, workspaceShare = 0.46)
+    fun price(code: MenuGroupCode, workspaceCount: Int = 38) =
+        MenuPriceBenchmark(code.name, workspaceCount, 14_000, 15_000, 18_000, quantityShare = 0.07, workspaceShare = 0.46)
 
     fun givenPrices(vararg prices: MenuPriceBenchmark) {
         every { priceRepository.findAll() } returns prices.toList()
     }
 
     beforeEach {
-        givenPrices(price(MenuGroup.TOFU_KIMCHI))
+        givenPrices(price(MenuGroupCode.TOFU_KIMCHI))
         every { statisticRepository.findBenchmarkDays(any()) } returns emptyList()
     }
     afterEach { clearAllMocks() }
@@ -72,7 +72,7 @@ class MenuBenchmarkServiceTest : DescribeSpec({
         }
 
         it("15곳이 안 되면 주점 수만 주고 가격은 주지 않는다") {
-            givenPrices(price(MenuGroup.TOFU_KIMCHI, workspaceCount = 14))
+            givenPrices(price(MenuGroupCode.TOFU_KIMCHI, workspaceCount = 14))
 
             priceOf("두부김치") shouldBe
                 MenuPriceDto(11, "두부김치", MenuKind.FOOD, 16_000, 14, null, null, null, UnavailableReason.NOT_ENOUGH_PEERS)
@@ -119,8 +119,8 @@ class MenuBenchmarkServiceTest : DescribeSpec({
     describe("getPopularMenus") {
         it("우리 메뉴판에 없고 15곳 이상이 판 메뉴를 많은 주점이 판 순으로 준다") {
             givenPrices(
-                price(MenuGroup.TOFU_KIMCHI, 61), price(MenuGroup.NACHO, 14),
-                price(MenuGroup.PUNCH, 15), price(MenuGroup.FISH_CAKE_SOUP, 60)
+                price(MenuGroupCode.TOFU_KIMCHI, 61), price(MenuGroupCode.NACHO, 14),
+                price(MenuGroupCode.PUNCH, 15), price(MenuGroupCode.FISH_CAKE_SOUP, 60)
             )
 
             sut.getPopularMenus(listOf(SampleEntity.newProduct(11, "두부 김치")), dictionary).menus shouldBe listOf(
@@ -132,7 +132,7 @@ class MenuBenchmarkServiceTest : DescribeSpec({
 
     describe("getPopularMenus의 세트") {
         it("세트로만 파는 음식도 우리에게 있는 메뉴로 본다") {
-            givenPrices(price(MenuGroup.TOFU_KIMCHI, 61), price(MenuGroup.PUNCH, 15))
+            givenPrices(price(MenuGroupCode.TOFU_KIMCHI, 61), price(MenuGroupCode.PUNCH, 15))
             val set = SampleEntity.newSetProduct(20, emptyList())
             set.components.add(SetComponent(set, "두부김치", 1, 0, null))
 
@@ -173,7 +173,7 @@ class MenuBenchmarkServiceTest : DescribeSpec({
                 priceRepository.deleteAllInBatch()
                 priceRepository.saveAll(any<List<MenuPriceBenchmark>>())
             }
-            saved.captured.single().menuGroup shouldBe MenuGroup.RAMYEON
+            saved.captured.single().menuGroupCode shouldBe MenuGroupCode.RAMYEON.name
             saved.captured.single().workspaceCount shouldBe 1
         }
     }

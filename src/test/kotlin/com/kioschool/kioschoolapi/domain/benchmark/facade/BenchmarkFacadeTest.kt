@@ -13,10 +13,10 @@ import com.kioschool.kioschoolapi.domain.benchmark.service.BenchmarkService
 import com.kioschool.kioschoolapi.domain.benchmark.service.MenuBenchmarkService
 import com.kioschool.kioschoolapi.domain.festivalpass.facade.FestivalPassGate
 import com.kioschool.kioschoolapi.domain.menuname.dto.MenuNameCandidate
-import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameDictionary
 import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameService
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.factory.SampleEntity
+import com.kioschool.kioschoolapi.factory.menuNameDictionary
 import com.kioschool.kioschoolapi.global.common.util.BusinessDay
 import com.kioschool.kioschoolapi.global.common.util.BusinessPeriod
 import com.kioschool.kioschoolapi.global.error.ErrorCode
@@ -90,7 +90,7 @@ class BenchmarkFacadeTest : DescribeSpec({
         // 5월 21일 오전 8시는 아직 20일 영업일이다
         val now = date.plusDays(1).atTime(8, 0)
         val workspace = SampleEntity.newWorkspace(1)
-        val dictionary = MenuNameDictionary(emptyList())
+        val dictionary = menuNameDictionary()
         val menus = listOf(SampleEntity.newProduct(11, "두부김치"))
 
         it("지금 시즌의 패스가 없으면 아무것도 읽지 않는다") {
@@ -145,7 +145,7 @@ class BenchmarkFacadeTest : DescribeSpec({
             BenchmarkMenuSale(2, date, "라면", 4_000, null, 50),
             BenchmarkMenuSale(3, date, "과팅 한 상", 30_000, 2_000, 90)
         )
-        val dictionary = MenuNameDictionary(emptyList())
+        val dictionary = menuNameDictionary()
 
         beforeEach {
             every { menuBenchmarkService.findRecentMenuSales(date) } returns sales

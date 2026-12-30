@@ -1,20 +1,16 @@
 package com.kioschool.kioschoolapi.domain.benchmark.entity
 
-import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroup
 import com.kioschool.kioschoolapi.global.common.entity.BaseEntity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
-import jakarta.persistence.EnumType
-import jakarta.persistence.Enumerated
 import jakarta.persistence.Table
 
 /** 직전 두 시즌에 같은 메뉴를 판 주점들의 가격. 매일 다시 계산해 통째로 바꾸므로 createdAt이 계산한 때다. */
 @Entity
 @Table(name = "menu_price_benchmark")
 class MenuPriceBenchmark(
-    @Enumerated(EnumType.STRING)
-    @Column(unique = true)
-    val menuGroup: MenuGroup,
+    @Column(name = "menu_group", unique = true)
+    val menuGroupCode: String,
     val workspaceCount: Int,
     // 이름 끝이 숫자라 이름을 맡기면 pricep25가 된다
     @Column(name = "price_p25")

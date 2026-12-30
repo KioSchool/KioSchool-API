@@ -117,6 +117,10 @@ enum class ErrorCode(
     FESTIVAL_PASS_SEASON_OVERLAPPED(HttpStatus.CONFLICT, "다른 시즌과 기간이 겹칩니다."),
     FESTIVAL_PASS_SEASON_IN_USE(HttpStatus.CONFLICT, "이미 산 주점이 있어 기간을 줄이거나 판매 시작일을 미룰 수 없습니다."),
 
+    // Menu Group
+    MENU_GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 메뉴 묶음입니다."),
+    MENU_GROUP_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 있는 메뉴 묶음입니다."),
+
     // Security
     AUTHENTICATION_REQUIRED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),

@@ -10,7 +10,7 @@ import com.kioschool.kioschoolapi.domain.benchmark.dto.PopularMenusDto
 import com.kioschool.kioschoolapi.domain.benchmark.repository.MenuPriceBenchmarkRepository
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalSeason
 import com.kioschool.kioschoolapi.domain.menuname.dto.MenuNameCandidate
-import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroup
+import com.kioschool.kioschoolapi.domain.menuname.entity.MenuGroup
 import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameDictionary
 import com.kioschool.kioschoolapi.domain.order.repository.OrderProductRepository
 import com.kioschool.kioschoolapi.domain.product.entity.Product
@@ -45,12 +45,12 @@ class MenuBenchmarkService(
         dictionary: MenuNameDictionary,
         today: LocalDate
     ): MenuPricesDto {
-        val prices = menuPriceBenchmarkRepository.findAll().associateBy { it.menuGroup }
+        val prices = menuPriceBenchmarkRepository.findAll().associateBy { it.menuGroupCode }
 
         return MenuPricesDto(
             menus = menus.map { menu ->
                 val group = groupOf(menu, dictionary)
-                val price = prices[group]
+                val price = prices[group?.code]
                 val shown = price?.takeIf { it.hasEnoughWorkspaces }
                 MenuPriceDto(
                     productId = menu.id,
@@ -90,16 +90,19 @@ class MenuBenchmarkService(
     fun getPopularMenus(menus: List<Product>, dictionary: MenuNameDictionary): PopularMenusDto {
         val ourGroups = menus
             .flatMap { menu -> menu.components.map { dictionary.find(it.name) } + groupOf(menu, dictionary) }
+            .mapNotNull { it?.code }
             .toSet()
 
         return PopularMenusDto(
             menuPriceBenchmarkRepository.findAll()
-                .filter { it.hasEnoughWorkspaces && it.menuGroup !in ourGroups }
+                .filter { it.hasEnoughWorkspaces && it.menuGroupCode !in ourGroups }
                 .sortedByDescending { it.workspaceCount }
-                .map {
-                    PopularMenuDto(
-                        it.menuGroup.label, it.workspaceCount, it.workspaceShare, it.quantityShare, it.priceMedian
-                    )
+                .mapNotNull { price ->
+                    dictionary.groupOf(price.menuGroupCode)?.let { group ->
+                        PopularMenuDto(
+                            group.label, price.workspaceCount, price.workspaceShare, price.quantityShare, price.priceMedian
+                        )
+                    }
                 }
         )
     }
@@ -128,7 +131,7 @@ class MenuBenchmarkService(
     }
 
     private fun groupOf(menu: Product, dictionary: MenuNameDictionary): MenuGroup? =
-        if (menu.type == ProductType.SET) MenuGroup.SET_MENU else dictionary.find(menu.name)
+        if (menu.type == ProductType.SET) dictionary.setMenu else dictionary.find(menu.name)
 
     private fun findBenchmarkDays() = dailyOrderStatisticRepository.findBenchmarkDays(BenchmarkService.MIN_ORDERS_PER_DAY)
 }

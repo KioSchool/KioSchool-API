@@ -2,7 +2,7 @@ package com.kioschool.kioschoolapi.domain.benchmark.service
 
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkMenuSale
 import com.kioschool.kioschoolapi.domain.benchmark.entity.MenuPriceBenchmark
-import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroup
+import com.kioschool.kioschoolapi.domain.menuname.entity.MenuGroup
 import com.kioschool.kioschoolapi.domain.menuname.enums.MenuKind
 import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameDictionary
 import com.kioschool.kioschoolapi.global.common.util.median
@@ -22,7 +22,7 @@ object MenuPriceCalculator {
             val sale = sameMenu.first()
             SoldMenu(
                 sale.workspaceId, sale.price, sameMenu.sumOf { it.quantity },
-                if (sale.isSet) MenuGroup.SET_MENU else dictionary.find(sale.name)
+                if (sale.isSet) dictionary.setMenu else dictionary.find(sale.name)
             )
         }
         val foodQuantities = menus.filter { it.isFood }
@@ -48,7 +48,7 @@ object MenuPriceCalculator {
         }
 
         return MenuPriceBenchmark(
-            menuGroup = group,
+            menuGroupCode = group.code,
             workspaceCount = byWorkspace.size,
             priceP25 = floor(prices.quantile(0.25) / PRICE_RANGE_UNIT).toInt() * PRICE_RANGE_UNIT,
             priceMedian = (prices.median() / PRICE_UNIT).roundToInt() * PRICE_UNIT,

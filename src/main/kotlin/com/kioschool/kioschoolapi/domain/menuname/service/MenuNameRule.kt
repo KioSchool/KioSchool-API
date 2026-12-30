@@ -1,14 +1,14 @@
 package com.kioschool.kioschoolapi.domain.menuname.service
 
-import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroup
-import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroup.*
+import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroupCode
+import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroupCode.*
 
 /**
  * 이름에 든 낱말로 묶음을 고른다. 위에서부터 보고 처음 맞는 것을 쓰므로 차례가 뜻을 가진다.
  * "황도화채"는 화채가 황도보다 위라서 화채이고, "소주잔 추가"는 음식 아님이 음료·술보다 위라서 음식 아님이다.
  */
 object MenuNameRule {
-    private val PATTERNS: List<Pair<MenuGroup, Regex>> = listOf(
+    private val PATTERNS: List<Pair<MenuGroupCode, Regex>> = listOf(
         ENTRY_FEE to "입장[료권비]|상차림|차림비|자[리릿]세|자리(이용)?[료비]|테이블(당)?(이용|기본)?([료비]|요금|차지)|좌석비|타임비|인원수|기본료|이용료",
         NOT_FOOD to "앞접시|종이컵|소주[잔컵]|맥주[잔컵]|젓가락|숟가락|수저|물티슈|냅킨|호출|뽑기|이벤트|신청곡|게임|사진|굿즈|스티커|키링|쿠폰|합석",
         SET_MENU to "세트|셋트|쎄트|(?<![a-z])set(?![a-z]{2})|콤보|[+&]",
@@ -67,6 +67,6 @@ object MenuNameRule {
     ).map { (group, pattern) -> group to Regex(pattern) }
 
     /** @param normalizedName MenuNameNormalizer로 다듬은 이름 */
-    fun find(normalizedName: String): MenuGroup? =
+    fun find(normalizedName: String): MenuGroupCode? =
         PATTERNS.firstOrNull { (_, pattern) -> pattern.containsMatchIn(normalizedName) }?.first
 }

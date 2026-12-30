@@ -3,9 +3,12 @@ package com.kioschool.kioschoolapi.domain.benchmark.repository
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkMenuSale
 import com.kioschool.kioschoolapi.domain.benchmark.entity.MenuPriceBenchmark
 import com.kioschool.kioschoolapi.domain.menuname.dto.MenuNameCandidate
+import com.kioschool.kioschoolapi.domain.menuname.entity.MenuGroup
 import com.kioschool.kioschoolapi.domain.menuname.entity.MenuName
-import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroup
+import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroupCode
+import com.kioschool.kioschoolapi.domain.menuname.enums.MenuKind
 import com.kioschool.kioschoolapi.domain.menuname.enums.MenuNameDecidedBy
+import com.kioschool.kioschoolapi.domain.menuname.repository.MenuGroupRepository
 import com.kioschool.kioschoolapi.domain.menuname.repository.MenuNameRepository
 import com.kioschool.kioschoolapi.domain.order.entity.Order
 import com.kioschool.kioschoolapi.domain.order.entity.OrderProduct
@@ -34,6 +37,7 @@ class MenuPriceRepositoryTest : DescribeSpec({
     val orderProductRepository = repositoryFactory.getRepository(OrderProductRepository::class.java)
     val productRepository = repositoryFactory.getRepository(ProductRepository::class.java)
     val menuNameRepository = repositoryFactory.getRepository(MenuNameRepository::class.java)
+    val menuGroupRepository = repositoryFactory.getRepository(MenuGroupRepository::class.java)
     val priceRepository = repositoryFactory.getRepository(MenuPriceBenchmarkRepository::class.java)
 
     beforeEach { entityManager.transaction.begin() }
@@ -99,17 +103,28 @@ class MenuPriceRepositoryTest : DescribeSpec({
 
     it("이름으로 적어 둔 묶음을 찾는다. 모르는 이름도 적어 둘 수 있다") {
         persist(MenuName("별밤", null, MenuNameDecidedBy.AI))
-        persist(MenuName("교수님의눈물", MenuGroup.RAMYEON, MenuNameDecidedBy.MANUAL))
+        persist(MenuName("교수님의눈물", MenuGroupCode.RAMYEON.name, MenuNameDecidedBy.MANUAL))
         entityManager.flush()
         entityManager.clear()
 
         menuNameRepository.findAllByNormalizedNameIn(setOf("별밤", "교수님의눈물", "라면"))
-            .map { it.normalizedName to it.menuGroup } shouldContainExactlyInAnyOrder
-            listOf("별밤" to null, "교수님의눈물" to MenuGroup.RAMYEON)
+            .map { it.normalizedName to it.menuGroupCode } shouldContainExactlyInAnyOrder
+            listOf("별밤" to null, "교수님의눈물" to MenuGroupCode.RAMYEON.name)
+    }
+
+    it("묶음을 넣은 순서로 주고, 다른 묶음이 쓰는 이름인지 알려 준다") {
+        val peach = persist(MenuGroup("CANNED_PEACH", "황도", MenuKind.FOOD, comparable = true))
+        val omelet = persist(MenuGroup("added-1", "오믈렛", MenuKind.FOOD, comparable = true))
+        entityManager.flush()
+
+        menuGroupRepository.findAllByOrderById().map { it.label } shouldBe listOf("황도", "오믈렛")
+        menuGroupRepository.existsByLabelAndIdNot("황도", omelet.id) shouldBe true
+        menuGroupRepository.existsByLabelAndIdNot("황도", peach.id) shouldBe false
+        menuGroupRepository.existsByLabel("없는 묶음") shouldBe false
     }
 
     it("칸 이름이 만들어 둔 표와 같다") {
-        persist(MenuPriceBenchmark(MenuGroup.RAMYEON, 20, 3_500, 4_000, 5_000, 0.1, 0.2))
+        persist(MenuPriceBenchmark(MenuGroupCode.RAMYEON.name, 20, 3_500, 4_000, 5_000, 0.1, 0.2))
         entityManager.flush()
 
         entityManager.createNativeQuery("select price_p25, price_median, price_p75 from menu_price_benchmark")

@@ -4,7 +4,6 @@ import com.kioschool.kioschoolapi.domain.festivalpass.facade.FestivalPassGate
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.HalfHourlyMenuSalesDto
 import com.kioschool.kioschoolapi.domain.menuname.enums.MenuKind
-import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameDictionary
 import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameService
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSaleDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSalesDto
@@ -14,6 +13,7 @@ import com.kioschool.kioschoolapi.domain.salesrecord.service.SalesRecordService
 import com.kioschool.kioschoolapi.domain.user.service.UserService
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import com.kioschool.kioschoolapi.factory.SampleEntity
+import com.kioschool.kioschoolapi.factory.menuNameDictionary
 import com.kioschool.kioschoolapi.global.common.util.BusinessPeriod
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
@@ -68,7 +68,7 @@ class SalesRecordFacadeTest : DescribeSpec({
         it("패스가 없어도 준다") {
             val sales = MenuSalesDto(0, emptyList())
             every { salesRecordService.getMenuSales(1L, BusinessPeriod(date, date.plusDays(1))) } returns sales
-            every { menuNameService.getDictionary(emptyList()) } returns MenuNameDictionary(emptyList())
+            every { menuNameService.getDictionary(emptyList()) } returns menuNameDictionary()
 
             sut.getMenuSales("admin", 1L, date, date.plusDays(1)) shouldBe sales
 
@@ -79,7 +79,7 @@ class SalesRecordFacadeTest : DescribeSpec({
             fun menu(name: String) = MenuSaleDto(11, name, 5_000, 5_000, 1, 5_000, emptyList())
             val names = listOf("두부김치", "콜라", "입장료", "별밤")
             every { salesRecordService.getMenuSales(1L, any()) } returns MenuSalesDto(4, names.map(::menu))
-            every { menuNameService.getDictionary(names) } returns MenuNameDictionary(emptyList())
+            every { menuNameService.getDictionary(names) } returns menuNameDictionary()
 
             sut.getMenuSales("admin", 1L, date, date).menus.map { it.kind } shouldBe
                 listOf(MenuKind.FOOD, MenuKind.DRINK, MenuKind.ENTRY_FEE, null)

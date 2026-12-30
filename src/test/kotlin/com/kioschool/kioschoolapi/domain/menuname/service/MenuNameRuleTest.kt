@@ -1,13 +1,13 @@
 package com.kioschool.kioschoolapi.domain.menuname.service
 
-import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroup
-import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroup.*
+import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroupCode
+import com.kioschool.kioschoolapi.domain.menuname.enums.MenuGroupCode.*
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 
 class MenuNameRuleTest : DescribeSpec({
-    fun check(vararg expected: Pair<String, MenuGroup?>) = expected.forEach { (name, group) ->
+    fun check(vararg expected: Pair<String, MenuGroupCode?>) = expected.forEach { (name, group) ->
         withClue(name) { MenuNameRule.find(MenuNameNormalizer.normalize(name)) shouldBe group }
     }
 
