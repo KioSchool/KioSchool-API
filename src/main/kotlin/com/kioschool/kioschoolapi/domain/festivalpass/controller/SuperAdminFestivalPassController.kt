@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.*
 class SuperAdminFestivalPassController(
     private val superAdminFestivalPassFacade: SuperAdminFestivalPassFacade
 ) {
-    @Operation(summary = "요약 조회", description = "확인할 입금과 오늘 발급, 파는 시즌의 판매 수를 조회합니다.")
+    @Operation(summary = "요약 조회", description = "확인할 입금과 오늘 발급, 파는 시즌의 판매 수, 조사 값을 다시 고칠 때인지를 조회합니다.")
     @GetMapping("/summary")
     fun getSummary(): FestivalPassSummaryDto {
         return superAdminFestivalPassFacade.getSummary()

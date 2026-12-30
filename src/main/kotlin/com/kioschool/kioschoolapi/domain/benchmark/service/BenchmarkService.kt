@@ -104,12 +104,14 @@ class BenchmarkService(
         val days = findDays().filter { it.workspaceId != workspace.id }
         val madeTableCounts = findMadeTableCounts()
         return DailySalesDto(
-            tableCounts.ifEmpty { listOf(workspace.tableCount) }.distinct().map { tableCount ->
+            rows = tableCounts.ifEmpty { listOf(workspace.tableCount) }.distinct().map { tableCount ->
                 val target = targetOf(workspace).copy(tableCount = tableCount)
                 toDailySalesRow(
                     tableCount, BenchmarkGrouping.similarTablesOnly(days, target, madeTableCounts, today), workspace.id
                 )
-            }
+            },
+            revenuePerExtraTable = DailySalesSurvey.REVENUE_PER_EXTRA_TABLE,
+            lastDayGrowth = DailySalesSurvey.LAST_DAY_GROWTH
         )
     }
 

@@ -5,6 +5,7 @@ import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkMetricsDto
 import com.kioschool.kioschoolapi.domain.benchmark.enums.BenchmarkMetric
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkMenuSale
 import com.kioschool.kioschoolapi.domain.benchmark.dto.DailySalesDto
+import com.kioschool.kioschoolapi.domain.benchmark.dto.LastDayGrowthDto
 import com.kioschool.kioschoolapi.domain.benchmark.dto.MenuCountDto
 import com.kioschool.kioschoolapi.domain.benchmark.dto.MenuPricesDto
 import com.kioschool.kioschoolapi.domain.benchmark.dto.PopularMenusDto
@@ -130,7 +131,7 @@ class BenchmarkFacadeTest : DescribeSpec({
         }
 
         it("테이블 수별 하루 매출은 오늘을 기준으로 준다") {
-            val dailySales = DailySalesDto(emptyList())
+            val dailySales = DailySalesDto(emptyList(), 50_000, LastDayGrowthDto(0.41, 0.12, 6, 41))
             every { festivalPassGate.open("admin", 1L, date) } returns workspace
             every { benchmarkService.getDailySales(workspace, listOf(15, 25), date) } returns dailySales
 
