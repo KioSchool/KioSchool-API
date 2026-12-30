@@ -2,6 +2,7 @@ package com.kioschool.kioschoolapi.global.cache.aop
 
 import com.kioschool.kioschoolapi.domain.product.entity.Product
 import com.kioschool.kioschoolapi.domain.product.event.ProductUpdatedEvent
+import com.kioschool.kioschoolapi.global.aspect.WITHIN_APP
 import org.aspectj.lang.annotation.AfterReturning
 import org.aspectj.lang.annotation.Aspect
 import org.springframework.context.ApplicationEventPublisher
@@ -14,7 +15,7 @@ class ProductEventAspect(
 ) {
 
     @AfterReturning(
-        pointcut = "@annotation(com.kioschool.kioschoolapi.global.cache.annotation.ProductUpdateEvent)",
+        pointcut = "$WITHIN_APP && @annotation(com.kioschool.kioschoolapi.global.cache.annotation.ProductUpdateEvent)",
         returning = "product"
     )
     fun handleProductUpdate(product: Product) {
@@ -22,7 +23,7 @@ class ProductEventAspect(
     }
 
     @AfterReturning(
-        pointcut = "@annotation(com.kioschool.kioschoolapi.global.cache.annotation.ProductsUpdateEvent)",
+        pointcut = "$WITHIN_APP && @annotation(com.kioschool.kioschoolapi.global.cache.annotation.ProductsUpdateEvent)",
         returning = "products"
     )
     fun handleProductsUpdateList(products: List<Product>) {

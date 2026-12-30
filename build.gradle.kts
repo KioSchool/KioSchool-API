@@ -29,6 +29,12 @@ java {
     sourceCompatibility = JavaVersion.VERSION_17
 }
 
+kotlin {
+    // Gradle을 어떤 자바로 띄우든(IntelliJ 17, 터미널 21) 컴파일은 늘 17로 한다.
+    // 없으면 둘이 번갈아 빌드할 때마다 바뀐 코드가 없어도 전체를 다시 컴파일한다
+    jvmToolchain(17)
+}
+
 dependencyManagement {
     imports {
         // GCP 복구 (오라클 전환 후 Cloud Logging 연동)
