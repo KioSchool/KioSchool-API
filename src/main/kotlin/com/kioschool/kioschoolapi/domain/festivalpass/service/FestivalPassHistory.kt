@@ -78,6 +78,7 @@ object FestivalPassHistory {
             FestivalPassRequestStatus.DEPOSIT_NOT_FOUND -> FestivalPassHistoryStatus.DEPOSIT_NOT_FOUND
             FestivalPassRequestStatus.REFUNDED -> FestivalPassHistoryStatus.REFUNDED
             FestivalPassRequestStatus.REVOKED -> FestivalPassHistoryStatus.REVOKED
+            FestivalPassRequestStatus.CANCELLED -> FestivalPassHistoryStatus.CANCELLED
             FestivalPassRequestStatus.REQUESTED -> error("확인 중인 요청은 지난 기록이 아니다")
         },
         handledAt = request.handledAt!!,

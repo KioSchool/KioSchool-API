@@ -40,6 +40,15 @@ class FestivalPassHistoryTest : DescribeSpec({
             history.rows.totalElements shouldBe 0L
         }
 
+        it("돈이 안 들어와 닫은 요청도 지난 기록에 남는다") {
+            val cancelled = fixtureRequest(11L, FestivalPassRequestStatus.CANCELLED, handledAt = at(10, 11))
+
+            val history = FestivalPassHistory.build(listOf(cancelled), emptyList(), null, null, 0, 20)
+
+            history.rows.content.single().status shouldBe FestivalPassHistoryStatus.CANCELLED
+            history.counts[FestivalPassHistoryStatus.CANCELLED] shouldBe 1
+        }
+
         it("취소한 무료 패스는 취소한 때로 나온다") {
             val free = fixturePass(22L, issuedAt = at(10, 9)).apply {
                 revokedAt = at(11, 15)
@@ -120,7 +129,8 @@ class FestivalPassHistoryTest : DescribeSpec({
                 FestivalPassHistoryStatus.ISSUED_FREE to 0,
                 FestivalPassHistoryStatus.DEPOSIT_NOT_FOUND to 0,
                 FestivalPassHistoryStatus.REFUNDED to 1,
-                FestivalPassHistoryStatus.REVOKED to 0
+                FestivalPassHistoryStatus.REVOKED to 0,
+                FestivalPassHistoryStatus.CANCELLED to 0
             )
         }
 

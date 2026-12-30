@@ -440,6 +440,10 @@ class FestivalPassRequestServiceTest : DescribeSpec({
         it("확인 중인 요청은 다시 확인으로 돌리지 않는다") {
             alreadyHandled(FestivalPassRequestStatus.REQUESTED) { sut.reopen(77L, "박운영", now) }
         }
+
+        it("입금이 없다고 알리지 않은 요청은 닫지 않는다") {
+            alreadyHandled(FestivalPassRequestStatus.REQUESTED) { sut.cancel(77L, "박운영", now) }
+        }
     }
 
     describe("reopen") {
@@ -473,6 +477,19 @@ class FestivalPassRequestServiceTest : DescribeSpec({
                     eventPublisher.publishEvent(mail(FestivalPassMailType.REFUNDED, 207L, 4500, "K207"))
                 }
             }
+        }
+    }
+
+    describe("cancel") {
+        it("입금 없음인 요청을 메일 없이 닫는다") {
+            val found = found(FestivalPassRequestStatus.DEPOSIT_NOT_FOUND)
+
+            sut.cancel(77L, "박운영", now)
+
+            found.status shouldBe FestivalPassRequestStatus.CANCELLED
+            found.handledAt shouldBe now
+            found.handledBy shouldBe "박운영"
+            verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
         }
     }
 

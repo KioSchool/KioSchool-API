@@ -79,6 +79,16 @@ class SuperAdminFestivalPassController(
         superAdminFestivalPassFacade.reopen(username, requestId)
     }
 
+    @Operation(
+        summary = "요청 닫기",
+        description = "입금 없음으로 둔 뒤에도 돈이 들어오지 않은 요청을 닫습니다. 메일은 보내지 않고, 그 계정은 다시 살 수 있습니다."
+    )
+    @PostMapping("/requests/{requestId}/cancel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun cancel(@AdminUsername username: String, @PathVariable requestId: Long) {
+        superAdminFestivalPassFacade.cancel(username, requestId)
+    }
+
     @Operation(summary = "환불 처리")
     @PostMapping("/requests/{requestId}/refund")
     @ResponseStatus(HttpStatus.NO_CONTENT)

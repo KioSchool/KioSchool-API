@@ -111,6 +111,14 @@ class FestivalPassRequestService(
         request.handle(FestivalPassRequestStatus.REQUESTED, handledBy, now)
     }
 
+    /** 돈이 들어오지 않은 요청을 닫는다. 입금 없음 메일을 이미 보낸 요청만 닫으므로 메일을 또 보내지 않는다. */
+    @Transactional
+    fun cancel(requestId: Long, handledBy: String, now: LocalDateTime) {
+        val request = findForHandling(requestId, FestivalPassRequestStatus.DEPOSIT_NOT_FOUND)
+
+        request.handle(FestivalPassRequestStatus.CANCELLED, handledBy, now)
+    }
+
     @Transactional
     fun refund(requestId: Long, reason: String, handledBy: String, now: LocalDateTime) {
         val request = findForHandling(

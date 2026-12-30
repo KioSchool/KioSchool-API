@@ -135,6 +135,10 @@ class SuperAdminFestivalPassFacade(
         festivalPassRequestService.reopen(requestId, nameOf(username), LocalDateTime.now())
     }
 
+    fun cancel(username: String, requestId: Long) {
+        festivalPassRequestService.cancel(requestId, nameOf(username), LocalDateTime.now())
+    }
+
     fun refund(username: String, requestId: Long, body: FestivalPassReasonRequestBody) {
         festivalPassRequestService.refund(requestId, body.reason.trim(), nameOf(username), LocalDateTime.now())
     }
