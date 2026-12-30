@@ -6,7 +6,7 @@
   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
 
-  <!-- 시즌마다 한 줄. 값은 바꾸지 않고 새 시즌을 넣는다 -->
+  <!-- 시즌마다 한 줄. 슈퍼어드민이 등록하고 고친다 -->
   <changeSet author="ji-inpark" id="festival-pass-1">
     <createTable tableName="festival_pass_season">
       <column name="id" type="BIGINT" autoIncrement="true">

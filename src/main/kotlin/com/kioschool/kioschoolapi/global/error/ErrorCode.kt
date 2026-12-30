@@ -109,6 +109,10 @@ enum class ErrorCode(
     FESTIVAL_PASS_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "입금 요청을 찾을 수 없습니다."),
     FESTIVAL_PASS_REQUEST_ALREADY_HANDLED(HttpStatus.CONFLICT, "이미 처리된 입금 요청입니다."),
     FESTIVAL_PASS_NOT_FOUND(HttpStatus.NOT_FOUND, "발급한 축제 패스를 찾을 수 없습니다."),
+    FESTIVAL_PASS_SEASON_NOT_FOUND(HttpStatus.NOT_FOUND, "축제 패스 시즌을 찾을 수 없습니다."),
+    FESTIVAL_PASS_SEASON_ALREADY_EXISTS(HttpStatus.CONFLICT, "같은 이름의 시즌이 있습니다."),
+    FESTIVAL_PASS_SEASON_OVERLAPPED(HttpStatus.CONFLICT, "다른 시즌과 기간이 겹칩니다."),
+    FESTIVAL_PASS_SEASON_IN_USE(HttpStatus.CONFLICT, "이미 산 주점이 있어 기간을 줄이거나 판매 시작일을 미룰 수 없습니다."),
 
     // Security
     AUTHENTICATION_REQUIRED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),

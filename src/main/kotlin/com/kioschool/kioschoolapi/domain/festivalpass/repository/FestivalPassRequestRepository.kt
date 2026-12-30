@@ -74,4 +74,6 @@ interface FestivalPassRequestRepository : JpaRepository<FestivalPassRequest, Lon
         seasonId: Long,
         statuses: Collection<FestivalPassRequestStatus>
     ): FestivalPassRequest?
+
+    fun existsBySeasonId(seasonId: Long): Boolean
 }

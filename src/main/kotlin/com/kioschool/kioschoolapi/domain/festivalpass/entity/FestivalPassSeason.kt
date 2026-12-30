@@ -7,13 +7,13 @@ import java.time.LocalDate
 @Entity
 @Table(name = "festival_pass_season")
 class FestivalPassSeason(
-    val code: String,
-    val startsOn: LocalDate,
-    val endsOn: LocalDate,
-    val onSaleFrom: LocalDate,
-    val price: Int,
-    val regularPrice: Int,
-    val refundPolicyVersion: String
+    var code: String,
+    var startsOn: LocalDate,
+    var endsOn: LocalDate,
+    var onSaleFrom: LocalDate,
+    var price: Int,
+    var regularPrice: Int,
+    var refundPolicyVersion: String
 ) : BaseEntity() {
     /** 이 시즌의 패스로 볼 수 있는 날짜인지. */
     operator fun contains(date: LocalDate): Boolean = date in startsOn..endsOn

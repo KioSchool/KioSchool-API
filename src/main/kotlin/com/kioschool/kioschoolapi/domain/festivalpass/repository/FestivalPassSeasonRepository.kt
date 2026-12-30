@@ -13,4 +13,6 @@ interface FestivalPassSeasonRepository : JpaRepository<FestivalPassSeason, Long>
     ): FestivalPassSeason?
 
     fun findByCode(code: String): FestivalPassSeason?
+
+    fun findAllByOrderByStartsOnDesc(): List<FestivalPassSeason>
 }
