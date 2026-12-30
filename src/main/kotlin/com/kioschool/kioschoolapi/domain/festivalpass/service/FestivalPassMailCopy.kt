@@ -65,6 +65,13 @@ data class FestivalPassMailCopy(
                     body = "보내 주신 ${amount}을 돌려드렸습니다. 통장을 확인해 주시기 바랍니다."
                 )
 
+                FestivalPassMailType.PASS_REFUNDED -> FestivalPassMailCopy(
+                    subject = "${SUBJECT_PREFIX}축제 패스 값을 돌려드렸습니다",
+                    heading = "${amount}을 돌려드렸습니다",
+                    body = "보내 주신 ${amount}을 돌려드렸습니다. 통장을 확인해 주시기 바랍니다. " +
+                        "이제 축제 패스는 쓸 수 없습니다. 주문과 테이블은 그대로입니다."
+                )
+
                 FestivalPassMailType.REVOKED -> FestivalPassMailCopy(
                     subject = "${SUBJECT_PREFIX}축제 패스가 잘못 발급되어 취소했습니다",
                     heading = "축제 패스가 잘못 발급되어 취소했습니다",

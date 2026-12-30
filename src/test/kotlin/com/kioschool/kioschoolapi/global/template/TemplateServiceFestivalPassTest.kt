@@ -100,6 +100,19 @@ class TemplateServiceFestivalPassTest : DescribeSpec({
             html shouldNotContain "<a "
         }
 
+        it("발급한 뒤에 환불") {
+            val html = sut.getFestivalPassEmailTemplate(event(FestivalPassMailType.PASS_REFUNDED))
+
+            listOf(
+                "4,900원을 돌려드렸습니다",
+                "보내 주신 4,900원을 돌려드렸습니다. 통장을 확인해 주시기 바랍니다. " +
+                    "이제 축제 패스는 쓸 수 없습니다. 주문과 테이블은 그대로입니다.",
+                footer
+            ).forEach { html shouldContain it }
+            html shouldNotContain "<table"
+            html shouldNotContain "<a "
+        }
+
         it("취소") {
             val html = sut.getFestivalPassEmailTemplate(event(FestivalPassMailType.REVOKED))
 
@@ -128,6 +141,7 @@ class TemplateServiceFestivalPassTest : DescribeSpec({
                 FestivalPassMailType.ISSUED_FREE to "[키오스쿨] 축제 패스를 쓸 수 있습니다",
                 FestivalPassMailType.DEPOSIT_NOT_FOUND to "[키오스쿨] 입금을 확인하지 못했습니다",
                 FestivalPassMailType.REFUNDED to "[키오스쿨] 축제 패스 값을 돌려드렸습니다",
+                FestivalPassMailType.PASS_REFUNDED to "[키오스쿨] 축제 패스 값을 돌려드렸습니다",
                 FestivalPassMailType.REVOKED to "[키오스쿨] 축제 패스가 잘못 발급되어 취소했습니다"
             )
         }

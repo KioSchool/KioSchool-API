@@ -186,6 +186,11 @@ class SuperAdminFestivalPassFacade(
         log.info("[AUDIT] action=REVOKE_FESTIVAL_PASS passId={} by={}", passId, username)
     }
 
+    fun refundPass(username: String, passId: Long, body: FestivalPassReasonRequestBody) {
+        festivalPassRequestService.refundPass(passId, body.reason.trim(), nameOf(username), LocalDateTime.now())
+        log.info("[AUDIT] action=REFUND_FESTIVAL_PASS passId={} by={}", passId, username)
+    }
+
     private fun nameOf(username: String) = userService.getUser(username).name
 
     // PostgreSQL 오류 글에는 행의 값이 담길 수 있어 예외는 남기지 않는다

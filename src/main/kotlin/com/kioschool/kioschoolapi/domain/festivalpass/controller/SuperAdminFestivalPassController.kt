@@ -100,7 +100,10 @@ class SuperAdminFestivalPassController(
         superAdminFestivalPassFacade.cancel(username, requestId)
     }
 
-    @Operation(summary = "환불 처리")
+    @Operation(
+        summary = "발급 전 환불",
+        description = "아직 발급하지 않은 요청을 환불로 닫습니다. 이미 발급했으면 /passes/{passId}/refund를 씁니다."
+    )
     @PostMapping("/requests/{requestId}/refund")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun refund(
@@ -130,5 +133,20 @@ class SuperAdminFestivalPassController(
         @RequestBody @Valid body: FestivalPassReasonRequestBody
     ) {
         superAdminFestivalPassFacade.revoke(username, passId, body)
+    }
+
+    @Operation(
+        summary = "발급 후 환불",
+        description = "돈을 돌려준 뒤에 부릅니다. 패스를 끄고 돌려준 금액, 날짜, 이유를 남긴 다음 메일을 보냅니다. " +
+            "무료로 발급한 패스는 400 FESTIVAL_PASS_NOT_PAID입니다."
+    )
+    @PostMapping("/passes/{passId}/refund")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun refundPass(
+        @AdminUsername username: String,
+        @PathVariable passId: Long,
+        @RequestBody @Valid body: FestivalPassReasonRequestBody
+    ) {
+        superAdminFestivalPassFacade.refundPass(username, passId, body)
     }
 }
