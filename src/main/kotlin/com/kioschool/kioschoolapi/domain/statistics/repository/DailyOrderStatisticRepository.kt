@@ -1,5 +1,6 @@
 package com.kioschool.kioschoolapi.domain.statistics.repository
 
+import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkDay
 import com.kioschool.kioschoolapi.domain.statistics.entity.DailyOrderStatistic
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
@@ -99,6 +100,25 @@ interface DailyOrderStatisticRepository : JpaRepository<DailyOrderStatistic, Lon
         @Param("workspaceId") workspaceId: Long,
         @Param("minOrders") minOrders: Int
     ): List<LocalDate>
+
+    /** 다른 주점과 비교할 때 넣는 날. 엔티티로 읽으면 JSON 칸까지 풀게 되어 필요한 칸만 읽는다. */
+    @Query(
+        """
+        SELECT new com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkDay(
+            w.id, o.id, d.referenceDate, d.usedTableCount
+        )
+        FROM DailyOrderStatistic d
+        JOIN d.workspace w
+        JOIN w.owner o
+        WHERE d.totalOrders >= :minOrders
+          AND d.totalRevenue > 0
+          AND d.usedTableCount IS NOT NULL
+          AND d.excludedFromCalendar = false
+          AND w.excludedFromBenchmark = false
+          AND o.role <> com.kioschool.kioschoolapi.global.common.enums.UserRole.SUPER_ADMIN
+    """
+    )
+    fun findBenchmarkDays(@Param("minOrders") minOrders: Int): List<BenchmarkDay>
 
     @Query("SELECT d.id FROM DailyOrderStatistic d WHERE d.totalOrders > 0 AND d.firstOrderAt IS NULL ORDER BY d.id")
     fun findIdsWithoutActivity(): List<Long>

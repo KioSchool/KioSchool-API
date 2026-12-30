@@ -1,5 +1,6 @@
 package com.kioschool.kioschoolapi.domain.workspace.repository
 
+import com.kioschool.kioschoolapi.domain.workspace.dto.common.WorkspaceTableCount
 import com.kioschool.kioschoolapi.domain.workspace.entity.Workspace
 import com.kioschool.kioschoolapi.domain.workspace.entity.WorkspaceTable
 import org.springframework.data.jpa.repository.JpaRepository
@@ -36,4 +37,14 @@ interface WorkspaceTableRepository : JpaRepository<WorkspaceTable, Long> {
         workspace: Workspace,
         tableNumber: Int
     ): List<WorkspaceTable>
+
+    /** 주점마다 지금까지 만든 테이블 수. */
+    @Query(
+        """
+        SELECT new com.kioschool.kioschoolapi.domain.workspace.dto.common.WorkspaceTableCount(t.workspace.id, COUNT(t))
+        FROM WorkspaceTable t
+        GROUP BY t.workspace.id
+    """
+    )
+    fun countByEachWorkspace(): List<WorkspaceTableCount>
 }
