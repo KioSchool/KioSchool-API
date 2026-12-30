@@ -9,6 +9,7 @@ import java.time.LocalDateTime
 @Repository
 interface OrderSessionRepository : JpaRepository<OrderSession, Long> {
     fun findAllByEndAtIsNull(): List<OrderSession>
+    fun findAllByWorkspaceIdAndEndAtIsNull(workspaceId: Long): List<OrderSession>
     fun findAllByWorkspaceAndEndAtIsNotNull(workspace: Workspace): List<OrderSession>
 
     fun findAllByWorkspaceIdAndCreatedAtBetween(
