@@ -32,7 +32,7 @@ class FestivalCalculatorTest : DescribeSpec({
                 orders(may20, 72), emptySet(), may21.atTime(10, 0)
             ) shouldBe listOf(
                 FestivalDto(
-                    may20, may22, "2027-SPRING", FestivalSource.PLANNED, FestivalPhase.ONGOING,
+                    may20, may22, FestivalSource.PLANNED, FestivalPhase.ONGOING,
                     listOf(
                         FestivalDayDto(may20, 72, true),
                         FestivalDayDto(may21, 0, false),
@@ -117,13 +117,6 @@ class FestivalCalculatorTest : DescribeSpec({
             val planned = listOf(may20, may21, may22)
 
             phaseAt(planned, orders(may22, 1), may23.atTime(9, 0)) shouldBe FestivalPhase.ENDED
-        }
-    }
-
-    describe("FestivalSeason") {
-        it("6월까지는 봄, 7월부터는 가을이다") {
-            FestivalSeason.codeOf(LocalDate.of(2027, 6, 30)) shouldBe "2027-SPRING"
-            FestivalSeason.codeOf(LocalDate.of(2027, 7, 1)) shouldBe "2027-FALL"
         }
     }
 })

@@ -167,7 +167,6 @@ class FestivalPassFacadeTest : DescribeSpec({
                 FestivalDto(
                     startDate = today,
                     endDate = today,
-                    season = "2027-SPRING",
                     source = FestivalSource.PLANNED,
                     phase = FestivalPhase.ONGOING,
                     days = listOf(FestivalDayDto(today, 1, false))

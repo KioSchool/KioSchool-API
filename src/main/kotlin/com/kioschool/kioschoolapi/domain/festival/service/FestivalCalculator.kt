@@ -32,7 +32,6 @@ object FestivalCalculator {
             FestivalDto(
                 startDate = dates.first(),
                 endDate = dates.last(),
-                season = FestivalSeason.codeOf(dates.first()),
                 source = if (dates.any { it in planned }) FestivalSource.PLANNED else FestivalSource.RECORDED,
                 phase = phaseOf(dates, planned, orderTimesByDate, now),
                 days = dates.map { FestivalDayDto(it, orderTimesByDate[it]?.size ?: 0, it < today) }

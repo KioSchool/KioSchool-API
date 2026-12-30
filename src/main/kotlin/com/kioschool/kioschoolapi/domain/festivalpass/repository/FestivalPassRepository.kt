@@ -35,6 +35,4 @@ interface FestivalPassRepository : JpaRepository<FestivalPass, Long> {
     ): List<FestivalPass>
 
     fun existsByUserIdAndSeasonIdAndRevokedAtIsNull(userId: Long, seasonId: Long): Boolean
-
-    fun existsByUserIdAndSeasonCodeAndRevokedAtIsNull(userId: Long, seasonCode: String): Boolean
 }

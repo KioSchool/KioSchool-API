@@ -14,4 +14,7 @@ class FestivalPassSeason(
     val price: Int,
     val regularPrice: Int,
     val refundPolicyVersion: String
-) : BaseEntity()
+) : BaseEntity() {
+    /** 이 시즌의 패스로 볼 수 있는 날짜인지. */
+    operator fun contains(date: LocalDate): Boolean = date in startsOn..endsOn
+}

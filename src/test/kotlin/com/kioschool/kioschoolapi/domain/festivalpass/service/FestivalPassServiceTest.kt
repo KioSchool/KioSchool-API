@@ -239,30 +239,40 @@ class FestivalPassServiceTest : DescribeSpec({
     }
 
     describe("checkUnlocked") {
-        val owner = SampleEntity.userWithId(5L)
         val workspace = SampleEntity.workspaceWithId(207L)
 
-        fun issued(result: Boolean) {
-            every { passRepository.existsByUserIdAndSeasonCodeAndRevokedAtIsNull(any(), any()) } returns result
-        }
+        beforeTest { every { passRepository.findIssued(workspace.owner.id) } returns listOf(springPass()) }
 
         it("주인 계정이 그 시즌 패스를 가졌으면 멤버가 불러도 통과한다") {
-            issued(true)
-
-            sut.checkUnlocked(user, workspace, LocalDate.of(2027, 5, 20))
-
-            verify { passRepository.existsByUserIdAndSeasonCodeAndRevokedAtIsNull(owner.id, "2027-SPRING") }
+            shouldNotThrowAny { sut.checkUnlocked(user, workspace, LocalDate.of(2027, 5, 20)) }
         }
 
         it("다른 시즌 날짜면 막는다") {
-            issued(false)
-
             val exception = shouldThrow<CustomException> {
                 sut.checkUnlocked(user, workspace, LocalDate.of(2026, 10, 2))
             }
 
             exception.errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUIRED
-            verify { passRepository.existsByUserIdAndSeasonCodeAndRevokedAtIsNull(owner.id, "2026-FALL") }
+        }
+
+        it("시즌 이름과 달력이 아니라 등록한 시작일과 종료일로 본다") {
+            val season = FestivalPassSeason(
+                code = "봄 축제",
+                startsOn = LocalDate.of(2027, 3, 1),
+                endsOn = LocalDate.of(2027, 7, 5),
+                onSaleFrom = LocalDate.of(2027, 5, 1),
+                price = 4900,
+                regularPrice = 9900,
+                refundPolicyVersion = "2027-01"
+            )
+            every { passRepository.findIssued(workspace.owner.id) } returns
+                listOf(FestivalPass(user, season, null, 207L, "컴공 주점", at(5, 20, 14), "관리자"))
+            val dates = listOf(
+                LocalDate.of(2027, 2, 28), LocalDate.of(2027, 3, 1), LocalDate.of(2027, 7, 5), LocalDate.of(2027, 7, 6)
+            )
+
+            sut.findUnlockedDates(user, workspace, dates) shouldBe
+                setOf(LocalDate.of(2027, 3, 1), LocalDate.of(2027, 7, 5))
         }
 
         it("슈퍼어드민은 조회 없이 통과한다") {
@@ -277,7 +287,7 @@ class FestivalPassServiceTest : DescribeSpec({
 
             sut.checkUnlocked(superAdmin, workspace, LocalDate.of(2027, 5, 20))
 
-            verify(exactly = 0) { passRepository.existsByUserIdAndSeasonCodeAndRevokedAtIsNull(any(), any()) }
+            verify(exactly = 0) { passRepository.findIssued(any()) }
         }
     }
 
@@ -297,7 +307,7 @@ class FestivalPassServiceTest : DescribeSpec({
                     seasonRepository.findFirstByStartsOnLessThanEqualAndEndsOnGreaterThanEqual(any(), any())
                 } returns null
             }
-            every { passRepository.existsByUserIdAndSeasonCodeAndRevokedAtIsNull(5L, "2027-SPRING") } returns hasPass
+            every { passRepository.findIssued(5L) } returns if (hasPass) listOf(springPass()) else emptyList()
         }
 
         fun passes(current: Int, next: Int, onSale: Boolean = true, hasPass: Boolean = false) {

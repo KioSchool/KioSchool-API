@@ -1,6 +1,5 @@
 package com.kioschool.kioschoolapi.domain.festivalpass.service
 
-import com.kioschool.kioschoolapi.domain.festival.service.FestivalSeason
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassRequestDto
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassSeason
@@ -34,7 +33,7 @@ class FestivalPassService(
     fun getStatus(user: User, now: LocalDateTime): FestivalPassDto {
         val season = findSeasonOnSale(BusinessDay.of(now))
         val passes = passRepository.findIssued(user.id)
-        val pass = passes.find { it.season.code == season?.code }
+        val pass = passes.find { it.season.id == season?.id }
         val request = if (season == null || pass != null) null else {
             requestRepository.findFirstByUserIdAndSeasonIdAndStatusIn(
                 user.id, season.id, FestivalPassRequestStatus.OPEN
@@ -76,12 +75,17 @@ class FestivalPassService(
 
     /** 패스는 주점을 만든 계정의 것이라, 누가 부르든 주인의 패스를 본다. */
     fun checkUnlocked(user: User, workspace: Workspace, date: LocalDate) {
-        if (user.role == UserRole.SUPER_ADMIN) return
+        if (date !in findUnlockedDates(user, workspace, listOf(date))) {
+            throw CustomException(ErrorCode.FESTIVAL_PASS_REQUIRED)
+        }
+    }
 
-        val unlocked = passRepository.existsByUserIdAndSeasonCodeAndRevokedAtIsNull(
-            workspace.owner.id, FestivalSeason.codeOf(date)
-        )
-        if (!unlocked) throw CustomException(ErrorCode.FESTIVAL_PASS_REQUIRED)
+    /** 보려는 날짜 가운데 열려 있는 것만 준다. */
+    fun findUnlockedDates(user: User, workspace: Workspace, dates: List<LocalDate>): Set<LocalDate> {
+        if (user.role == UserRole.SUPER_ADMIN) return dates.toSet()
+
+        val seasons = passRepository.findIssued(workspace.owner.id).map { it.season }
+        return dates.filter { date -> seasons.any { date in it } }.toSet()
     }
 
     /** 이미 30개를 넘긴 주점도 그대로 두거나 줄일 수 있어야 해서, 늘릴 때만 본다. */

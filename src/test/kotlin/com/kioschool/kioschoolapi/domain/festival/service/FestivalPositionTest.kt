@@ -14,7 +14,6 @@ class FestivalPositionTest : DescribeSpec({
     fun festival(from: Int, to: Int, phase: FestivalPhase) = FestivalDto(
         startDate = day(from),
         endDate = day(to),
-        season = "2027-SPRING",
         source = FestivalSource.PLANNED,
         phase = phase,
         days = (from..to).map { FestivalDayDto(day(it), 0, false) }
