@@ -29,6 +29,12 @@ java {
     sourceCompatibility = JavaVersion.VERSION_17
 }
 
+kotlin {
+    // Gradle을 어떤 자바로 띄우든(IntelliJ 17, 터미널 21) 컴파일은 늘 17로 한다.
+    // 없으면 둘이 번갈아 빌드할 때마다 바뀐 코드가 없어도 전체를 다시 컴파일한다
+    jvmToolchain(17)
+}
+
 dependencyManagement {
     imports {
         // GCP 복구 (오라클 전환 후 Cloud Logging 연동)
@@ -103,8 +109,18 @@ tasks.withType<KotlinCompile> {
     }
 }
 
+// 테스트 코드에는 QueryDSL이 만들 코드가 없어서 생성 단계를 건너뛴다
+tasks.matching { it.name == "kaptGenerateStubsTestKotlin" || it.name == "kaptTestKotlin" }.configureEach {
+    enabled = false
+}
+
 tasks.withType<Test> {
     useJUnitPlatform()
+    // Kotest가 시작할 때 클래스패스 전체를 훑지 않게 한다. 전역 설정(AbstractProjectConfig)이나 @AutoScan을 쓰게 되면 지운다
+    systemProperty("kotest.framework.classpath.scanning.config.disable", "true")
+    systemProperty("kotest.framework.classpath.scanning.autoscan.disable", "true")
+    // GitHub Actions처럼 코어가 적은 곳에서는 JIT 최적화를 가볍게 하는 편이 빠르다
+    if (System.getenv("CI") != null) jvmArgs("-XX:TieredStopAtLevel=1")
 
     afterTest(KotlinClosure2<TestDescriptor, TestResult, Unit>({ desc, result ->
         logger.quiet("[${desc.name}] with result: ${result.resultType}")

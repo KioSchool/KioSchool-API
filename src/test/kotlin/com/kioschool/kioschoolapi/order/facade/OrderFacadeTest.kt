@@ -111,6 +111,7 @@ class OrderFacadeTest : DescribeSpec({
             val set = SampleEntity.newSetProduct(20, listOf(SampleEntity.newProduct(10), SampleEntity.newProduct(11)))
             set.components[0].name = "족발 소"
             set.components[1].name = "막국수"
+            set.components[1].quantity = 2
             val saved = slot<Order>()
 
             every { workspaceService.getWorkspace(workspaceId) } returns SampleEntity.workspace
@@ -139,7 +140,7 @@ class OrderFacadeTest : DescribeSpec({
             setItem.totalPrice shouldBe 50000
             setItem.components.map { it.name } shouldBe listOf("족발 소", "막국수")
             setItem.components.map { it.displayOrder } shouldBe listOf(0, 1)
-            setItem.components.map { it.quantityPerSet } shouldBe listOf(1, 1)
+            setItem.components.map { it.quantityPerSet } shouldBe listOf(1, 2)
             setItem.components.all { it.servedCount == 0 } shouldBe true
             setItem.components.all { it.orderProduct === setItem } shouldBe true
 
@@ -742,6 +743,18 @@ class OrderFacadeTest : DescribeSpec({
                 )
             }
             verify { orderService.getAllOrdersByOrderSessionIds(mockSessionIds) }
+        }
+
+        it("고른 날짜 오전 9시부터 다음 날 오전 9시까지의 세션을 조회한다") {
+            val start = LocalDateTime.of(2026, 5, 20, 9, 0)
+            val end = LocalDateTime.of(2026, 5, 21, 9, 0)
+
+            every { workspaceService.checkAccessible("test", 1L) } just Runs
+            every { orderService.getAllOrderSessionsByCondition(any(), any(), any(), any()) } returns emptyList()
+
+            sut.getOrderSessionsByDate("test", 1L, LocalDate.of(2026, 5, 20), false)
+
+            verify(exactly = 1) { orderService.getAllOrderSessionsByCondition(1L, start, end, false) }
         }
 
         it("should return empty list when no sessions are found") {
@@ -1443,6 +1456,44 @@ class OrderFacadeTest : DescribeSpec({
                 (session.endAt != null) shouldBe true
                 result.orderCount shouldBe 1
                 result.totalOrderPrice shouldBe 7000L
+            }
+
+            it("취소된 주문은 주문 수·매출·손님 이름에서 뺀다") {
+                val session = SampleEntity.orderSessionWithId(5L).apply { createdAt = startedAt }
+                val table = SampleEntity.workspaceTableWithId(1L).apply { orderSession = session }
+                val cancelled = Order(
+                    SampleEntity.workspace, 1, "취소손님", totalPrice = 5000, status = OrderStatus.CANCELLED,
+                    orderNumber = 1, orderSession = session
+                )
+                val served = Order(
+                    SampleEntity.workspace, 1, "손님", totalPrice = 7000, status = OrderStatus.SERVED,
+                    orderNumber = 2, orderSession = session
+                )
+                stub(table, session, listOf(cancelled, served))
+
+                val result = sut.endOrderSession("test", workspaceId, 1, 5L)
+
+                result.orderCount shouldBe 1
+                result.totalOrderPrice shouldBe 7000L
+                session.customerName shouldBe "손님"
+            }
+
+            it("시작부터 종료까지의 시간을 분 단위로 남긴다") {
+                val session = SampleEntity.orderSessionWithId(5L).apply { createdAt = LocalDateTime.now().minusMinutes(90) }
+                val table = SampleEntity.workspaceTableWithId(1L).apply { orderSession = session }
+                stub(table, session, listOf(Order(SampleEntity.workspace, 1, "손님", totalPrice = 7000, orderNumber = 1, orderSession = session)))
+
+                sut.endOrderSession("test", workspaceId, 1, 5L).usageTime shouldBe 90
+            }
+
+            listOf(true to GhostType.USER, false to GhostType.NONE).forEach { (isGhost, expected) ->
+                it("주문이 없는 세션을 isGhost=${isGhost}로 종료하면 ghostType은 ${expected}다") {
+                    val session = SampleEntity.orderSessionWithId(5L).apply { createdAt = startedAt }
+                    val table = SampleEntity.workspaceTableWithId(1L).apply { orderSession = session }
+                    stub(table, session, emptyList())
+
+                    sut.endOrderSession("test", workspaceId, 1, 5L, isGhost).ghostType shouldBe expected
+                }
             }
 
             it("이미 끝난 세션을 다시 종료해도 새 손님 세션은 테이블에 남는다") {

@@ -1,4 +1,6 @@
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s # 서버 compose의 stop_grace_period(30초)보다 짧아야 한다
   # GCP Cloud Logging 복구 (GCP Key 연동)
   cloud:
     gcp:
@@ -68,6 +70,8 @@ cloud:
     stack:
       auto: false
 server:
+  # 배포로 서버를 끌 때 처리 중이던 요청은 마치고 끈다(최대 spring.lifecycle.timeout-per-shutdown-phase). 기본값(immediate)은 바로 끊는다
+  shutdown: graceful
   tomcat:
     threads:
       min-spare: 10

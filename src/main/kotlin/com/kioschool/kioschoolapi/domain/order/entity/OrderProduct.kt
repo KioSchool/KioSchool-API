@@ -50,9 +50,15 @@ class OrderProduct(
         isServed = servedCount == quantity
     }
 
-    // 세트 setCount개분을 모두 내준 상태로 맞춘다. 구성품을 따로 더 내준 상태였어도 덮어쓴다.
+    // 세트 완료 수를 setCount로 바꾼다. 늘릴 때는 모자란 구성품만 채워 이미 더 나간 수량을 지키고, 줄일 때는 줄인 세트 수만큼만 뺀다.
+    // 예: B 1개·C 1개인 세트에서 B 5개, C 1개(세트 1개 완료)일 때 2로 늘리면 B 5개, C 2개이고, 0으로 줄이면 B 4개, C 0개다.
     fun serveAllComponents(setCount: Int) {
-        components.forEach { it.servedCount = it.quantityPerSet * setCount }
+        val diff = setCount - servedCount
+        components.forEach {
+            it.servedCount =
+                if (diff >= 0) maxOf(it.servedCount, it.quantityPerSet * setCount)
+                else it.servedCount + it.quantityPerSet * diff
+        }
         servedCount = setCount
         isServed = setCount == quantity
     }

@@ -3,6 +3,7 @@ package com.kioschool.kioschoolapi.global.cache.aop
 import com.kioschool.kioschoolapi.domain.order.entity.Order
 import com.kioschool.kioschoolapi.domain.order.entity.OrderProduct
 import com.kioschool.kioschoolapi.domain.order.event.OrderUpdatedEvent
+import com.kioschool.kioschoolapi.global.aspect.WITHIN_APP
 import org.aspectj.lang.annotation.AfterReturning
 import org.aspectj.lang.annotation.Aspect
 import org.springframework.context.ApplicationEventPublisher
@@ -15,7 +16,7 @@ class OrderEventAspect(
 ) {
 
     @AfterReturning(
-        pointcut = "@annotation(com.kioschool.kioschoolapi.global.cache.annotation.OrderUpdateEvent)",
+        pointcut = "$WITHIN_APP && @annotation(com.kioschool.kioschoolapi.global.cache.annotation.OrderUpdateEvent)",
         returning = "order"
     )
     fun handleOrderUpdate(order: Order) {
@@ -23,7 +24,7 @@ class OrderEventAspect(
     }
 
     @AfterReturning(
-        pointcut = "@annotation(com.kioschool.kioschoolapi.global.cache.annotation.OrderProductUpdateEvent)",
+        pointcut = "$WITHIN_APP && @annotation(com.kioschool.kioschoolapi.global.cache.annotation.OrderProductUpdateEvent)",
         returning = "orderProduct"
     )
     fun handleOrderProductUpdate(orderProduct: OrderProduct) {

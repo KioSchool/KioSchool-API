@@ -38,8 +38,8 @@ import kotlin.reflect.jvm.javaField
  * This test asserts no entity can carry a property name in that blind spot without an explicit
  * @Column(name = ...) (or @JoinColumn(name = ...) for the owning side of a relation) pinning the
  * real column name. Without it, deleting position_x/position_y's @Column annotations passes every
- * other test in the suite -- every repository is mocked and there is no Spring-context or database
- * test -- and only fails in production.
+ * other test in the suite -- no test runs against the schema the changelog creates (the H2 tests build
+ * theirs from the entities) -- and only fails in production.
  */
 
 private const val BASE_PACKAGE = "com.kioschool.kioschoolapi"

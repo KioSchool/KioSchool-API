@@ -5,6 +5,8 @@ import com.kioschool.kioschoolapi.domain.order.entity.OrderProduct
 import com.kioschool.kioschoolapi.domain.order.entity.OrderSession
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
 import com.kioschool.kioschoolapi.domain.order.repository.OrderSessionRepository
+import com.kioschool.kioschoolapi.domain.statistics.dto.PreviousDayComparison
+import com.kioschool.kioschoolapi.domain.statistics.entity.DailyOrderStatistic
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
 import com.kioschool.kioschoolapi.domain.statistics.service.StatisticsCalculator
 import com.kioschool.kioschoolapi.domain.workspace.entity.Workspace
@@ -168,6 +170,87 @@ class StatisticsCalculatorTest : BehaviorSpec({
                 result.popularProducts.byQuantity.map { it.productId } shouldBe (7L downTo 1L).toList()
                 result.popularProducts.byRevenue.map { it.productId } shouldBe (7L downTo 1L).toList()
                 result.popularProducts.byReorderRate.size shouldBe 7
+            }
+        }
+    }
+
+    Given("A workspace with late-night orders, a reorder and a previous day") {
+        val workspaceId = 3L
+        val referenceDate = LocalDate.of(2026, 5, 20)
+        val previousDate = referenceDate.minusDays(1)
+        val start = referenceDate.atTime(9, 0)
+        val end = referenceDate.plusDays(1).atTime(9, 0)
+
+        val workspace = mockk<Workspace>()
+
+        fun session(id: Long) = mockk<OrderSession> {
+            every { this@mockk.id } returns id
+            every { tableNumber } returns id.toInt()
+            every { createdAt } returns referenceDate.atTime(22, 0)
+            every { endAt } returns referenceDate.atTime(23, 0)
+        }
+
+        fun order(orderedAt: LocalDateTime, orderSession: OrderSession, beerQuantity: Int) = mockk<Order> {
+            val beer = mockk<OrderProduct> {
+                every { productId } returns 101L
+                every { productName } returns "Beer"
+                every { quantity } returns beerQuantity
+                every { totalPrice } returns beerQuantity * 10000
+            }
+            every { createdAt } returns orderedAt
+            every { totalPrice } returns beerQuantity * 10000
+            every { this@mockk.orderSession } returns orderSession
+            every { orderProducts } returns mutableListOf(beer)
+        }
+
+        val session1 = session(1L)
+        val session2 = session(2L)
+
+        every { workspaceRepository.findById(workspaceId) } returns Optional.of(workspace)
+        every { orderSessionRepository.findAllByWorkspaceIdAndCreatedAtBetween(workspaceId, start, end) } returns
+            listOf(session1, session2)
+        // Beer: ordered twice in session1, once in session2
+        every { orderRepository.findValidOrders(workspaceId, start, end) } returns listOf(
+            order(referenceDate.plusDays(1).atTime(1, 0), session1, 1),
+            order(referenceDate.atTime(22, 30), session1, 1),
+            order(referenceDate.atTime(23, 30), session2, 1),
+        )
+
+        When("The previous day has stored statistics") {
+            val previous = mockk<DailyOrderStatistic> {
+                every { totalRevenue } returns 20000L
+                every { totalOrders } returns 1
+            }
+            every {
+                dailyOrderStatisticRepository.findByWorkspaceIdAndReferenceDate(workspaceId, previousDate)
+            } returns Optional.of(previous)
+
+            val result = calculator.calculate(workspaceId, referenceDate)
+
+            Then("It lists hours in business-day order, so 1 AM comes after 11 PM") {
+                result.salesByHour.map { it.hour } shouldBe listOf(22, 23, 1)
+            }
+
+            Then("It counts only sessions that ordered the product more than once as reorders") {
+                result.popularProducts.byReorderRate.single().value shouldBe 50.0
+            }
+
+            Then("It compares revenue against the stored previous day") {
+                result.previousDayComparison shouldBe PreviousDayComparison(50.0, 2)
+            }
+        }
+
+        When("The previous day has orders but no stored statistics") {
+            every {
+                dailyOrderStatisticRepository.findByWorkspaceIdAndReferenceDate(workspaceId, previousDate)
+            } returns Optional.empty()
+            every { orderRepository.findValidOrders(workspaceId, previousDate.atTime(9, 0), start) } returns
+                listOf(order(previousDate.atTime(20, 0), session1, 2))
+
+            val result = calculator.calculate(workspaceId, referenceDate)
+
+            Then("It compares revenue against the previous day's orders") {
+                result.previousDayComparison shouldBe PreviousDayComparison(50.0, 2)
             }
         }
     }

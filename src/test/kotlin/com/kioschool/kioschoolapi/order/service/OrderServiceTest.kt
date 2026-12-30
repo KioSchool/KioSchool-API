@@ -16,10 +16,12 @@ import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import com.kioschool.kioschoolapi.global.websocket.service.CustomWebSocketService
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.date.shouldBeBetween
 import io.kotest.matchers.shouldBe
 import io.mockk.*
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
+import java.time.LocalDateTime
 
 class OrderServiceTest : DescribeSpec({
     val repository = mockk<OrderRepository>()
@@ -364,12 +366,14 @@ class OrderServiceTest : DescribeSpec({
             every { orderSessionRepository.save(any()) } answers { firstArg() }
 
             // Act
+            val before = LocalDateTime.now()
             val result = sut.createOrderSession(workspace, table, workspaceSetting)
+            val after = LocalDateTime.now()
 
             // Assert
             result.workspace shouldBe workspace
             result.tableNumber shouldBe table.tableNumber
-            assert(result.expectedEndAt != null)
+            result.expectedEndAt!!.shouldBeBetween(before.plusMinutes(60), after.plusMinutes(60))
 
             verify { orderSessionRepository.save(any()) }
         }

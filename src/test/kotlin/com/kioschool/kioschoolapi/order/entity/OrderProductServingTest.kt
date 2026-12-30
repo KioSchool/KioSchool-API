@@ -24,7 +24,7 @@ class OrderProductServingTest : DescribeSpec({
             op.isServed shouldBe true
         }
 
-        it("serveAllComponents(n)은 구성품을 세트 1개당 수량 × n으로 맞춤") {
+        it("따로 더 내준 구성품이 없으면 serveAllComponents(n)은 구성품을 세트 1개당 수량 × n으로 맞춤") {
             val op = newSetOrderProduct(1, quantity = 2, componentQuantities = listOf(1, 2))
             op.serveAllComponents(2)
             op.components.map { it.servedCount } shouldBe listOf(2, 4)
@@ -35,6 +35,54 @@ class OrderProductServingTest : DescribeSpec({
             op.components.map { it.servedCount } shouldBe listOf(0, 0)
             op.servedCount shouldBe 0
             op.isServed shouldBe false
+        }
+
+        it("세트 완료 수를 늘리면 모자란 구성품만 채우고 이미 더 나간 구성품은 그대로 둠") {
+            val op = newSetOrderProduct(1, quantity = 5, componentQuantities = listOf(1, 2))
+            op.components[0].servedCount = 5
+            op.components[1].servedCount = 3
+            op.recalculateServedCountFromComponents()
+            op.servedCount shouldBe 1
+
+            op.serveAllComponents(2)
+            op.components.map { it.servedCount } shouldBe listOf(5, 4)
+            op.servedCount shouldBe 2
+            op.isServed shouldBe false
+
+            op.serveAllComponents(5)
+            op.components.map { it.servedCount } shouldBe listOf(5, 10)
+            op.isServed shouldBe true
+        }
+
+        it("세트 완료 수를 줄이면 줄인 세트 수만큼만 구성품에서 뺌") {
+            val op = newSetOrderProduct(1, quantity = 5, componentQuantities = listOf(1, 2))
+            op.components[0].servedCount = 5
+            op.components[1].servedCount = 5
+            op.recalculateServedCountFromComponents()
+            op.servedCount shouldBe 2
+
+            op.serveAllComponents(1)
+            op.components.map { it.servedCount } shouldBe listOf(4, 3)
+            op.servedCount shouldBe 1
+
+            op.serveAllComponents(0)
+            op.components.map { it.servedCount } shouldBe listOf(3, 1)
+            op.servedCount shouldBe 0
+            op.isServed shouldBe false
+        }
+
+        it("세트 버튼으로 바꾼 뒤 구성품으로 다시 계산해도 세트 완료 수가 같음") {
+            for (first in 0..6) for (second in 0..3) for (target in 0..3) {
+                val op = newSetOrderProduct(1, quantity = 3, componentQuantities = listOf(2, 1))
+                op.components[0].servedCount = first
+                op.components[1].servedCount = second
+                op.recalculateServedCountFromComponents()
+
+                op.serveAllComponents(target)
+                op.components.forEach { (it.servedCount in 0..it.totalQuantity()) shouldBe true }
+                op.recalculateServedCountFromComponents()
+                op.servedCount shouldBe target
+            }
         }
 
         it("totalQuantity = 구성품 수량 × 세트 주문 수량") {
