@@ -116,6 +116,7 @@ enum class ErrorCode(
     FESTIVAL_PASS_SEASON_ALREADY_EXISTS(HttpStatus.CONFLICT, "같은 이름의 시즌이 있습니다."),
     FESTIVAL_PASS_SEASON_OVERLAPPED(HttpStatus.CONFLICT, "다른 시즌과 기간이 겹칩니다."),
     FESTIVAL_PASS_SEASON_IN_USE(HttpStatus.CONFLICT, "이미 산 주점이 있어 기간을 줄이거나 판매 시작일을 미룰 수 없습니다."),
+    ANALYTICS_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "방문 기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."),
 
     // Menu Group
     MENU_GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 메뉴 묶음입니다."),

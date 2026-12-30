@@ -7,6 +7,8 @@ import com.kioschool.kioschoolapi.domain.festival.dto.FestivalPhase
 import com.kioschool.kioschoolapi.domain.festival.dto.FestivalSource
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalFinder
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalPosition
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassVisit
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassVisits
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassWorkspaceDto
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPass
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestStatus
@@ -22,6 +24,7 @@ import com.kioschool.kioschoolapi.domain.festivalpass.dto.IssueFreeFestivalPassR
 import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassSeason
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassRequestService
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
+import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassVisitReader
 import com.kioschool.kioschoolapi.domain.user.service.UserService
 import com.kioschool.kioschoolapi.domain.workspace.entity.Workspace
 import com.kioschool.kioschoolapi.domain.workspace.entity.WorkspaceSetting
@@ -49,6 +52,7 @@ class SuperAdminFestivalPassFacadeTest : DescribeSpec({
     val seasonRepository = mockk<FestivalPassSeasonRepository>()
     val dailyOrderStatisticRepository = mockk<DailyOrderStatisticRepository>()
     val festivalFinder = mockk<FestivalFinder>()
+    val visitReader = mockk<FestivalPassVisitReader>()
     val sut = SuperAdminFestivalPassFacade(
         userService,
         workspaceService,
@@ -58,7 +62,8 @@ class SuperAdminFestivalPassFacadeTest : DescribeSpec({
         passRepository,
         seasonRepository,
         dailyOrderStatisticRepository,
-        festivalFinder
+        festivalFinder,
+        visitReader
     )
 
     val admin = SampleEntity.user.apply { setId(32L) }
@@ -157,7 +162,8 @@ class SuperAdminFestivalPassFacadeTest : DescribeSpec({
                 passRepository,
                 seasonRepository,
                 dailyOrderStatisticRepository,
-                festivalFinder
+                festivalFinder,
+                visitReader
             )
 
             shouldThrow<CustomException> { closed.issueFree("admin-login", body) }
@@ -256,6 +262,27 @@ class SuperAdminFestivalPassFacadeTest : DescribeSpec({
                     BusinessDay.startOf(today), BusinessDay.endOf(today)
                 )
             }
+        }
+    }
+
+    describe("getFunnel") {
+        it("GA의 방문 기록과 그 시즌의 입금 요청을 합쳐 센다") {
+            val request = fixtureRequest(1, FestivalPassRequestStatus.REQUESTED, workspaceId = 7)
+            every { seasonRepository.findByCode("2027-SPRING") } returns season
+            every { visitReader.read(season, any()) } returns FestivalPassVisits(listOf(FestivalPassVisit(8, "mail", false)))
+            every { requestRepository.findAllBySeasonIdWithUser(season.id) } returns listOf(request)
+
+            val funnel = sut.getFunnel("2027-SPRING")
+
+            funnel.viewedWorkspaceCount shouldBe 2
+            funnel.checkoutOpenedWorkspaceCount shouldBe 1
+        }
+
+        it("없는 시즌이면 거절한다") {
+            every { seasonRepository.findByCode("2020-SPRING") } returns null
+
+            shouldThrow<CustomException> { sut.getFunnel("2020-SPRING") }
+                .errorCode shouldBe ErrorCode.FESTIVAL_PASS_NOT_ON_SALE
         }
     }
 

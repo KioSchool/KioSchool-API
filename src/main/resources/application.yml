@@ -101,6 +101,9 @@ portone:
 bolta:
   # 넣으면 예금주 조회가 PortOne 대신 볼타로 간다 (PortOne V1은 2026-12-31 종료)
   api-key: "${BOLTA_API_KEY:}"
+google-analytics:
+  # 비우면 슈퍼어드민의 "패스 화면을 본 주점"만 불러오지 못한다
+  property-id: "${GA_PROPERTY_ID:}"
 claude:
   # 비우면 규칙으로 아는 메뉴 이름만 묶는다. 넣으면 매일 09:15에 모르는 이름을 물어본다
   api-key: "${CLAUDE_API_KEY:}"

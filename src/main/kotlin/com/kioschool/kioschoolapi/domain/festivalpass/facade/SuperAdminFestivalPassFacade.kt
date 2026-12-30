@@ -4,6 +4,7 @@ import com.kioschool.kioschoolapi.domain.benchmark.service.DailySalesSurvey
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalFinder
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalPosition
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.DailySalesSurveyDto
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassFunnelDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassHistoryDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassReasonRequestBody
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassSalesDto
@@ -12,15 +13,18 @@ import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassWorkspaceD
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.IssueFestivalPassRequestBody
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.IssueFreeFestivalPassRequestBody
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.PendingDepositDto
+import com.kioschool.kioschoolapi.domain.festivalpass.entity.FestivalPassSeason
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassHistoryStatus
 import com.kioschool.kioschoolapi.domain.festivalpass.enums.FestivalPassRequestStatus
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassRequestRepository
 import com.kioschool.kioschoolapi.domain.festivalpass.repository.FestivalPassSeasonRepository
+import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassFunnel
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassHistory
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassRequestService
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassSales
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
+import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassVisitReader
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
 import com.kioschool.kioschoolapi.domain.user.service.UserService
 import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
@@ -30,6 +34,7 @@ import com.kioschool.kioschoolapi.global.error.exception.CustomException
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Component
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 // 트랜잭션을 걸지 않고, 요청과 패스도 미리 읽지 않는다. 먼저 읽어 두면 잠근 뒤에도 옛 상태가 보인다
@@ -43,7 +48,8 @@ class SuperAdminFestivalPassFacade(
     private val passRepository: FestivalPassRepository,
     private val seasonRepository: FestivalPassSeasonRepository,
     private val dailyOrderStatisticRepository: DailyOrderStatisticRepository,
-    private val festivalFinder: FestivalFinder
+    private val festivalFinder: FestivalFinder,
+    private val festivalPassVisitReader: FestivalPassVisitReader
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -112,8 +118,7 @@ class SuperAdminFestivalPassFacade(
         )
 
     fun getSales(seasonCode: String): FestivalPassSalesDto {
-        val season = seasonRepository.findByCode(seasonCode)
-            ?: throw CustomException(ErrorCode.FESTIVAL_PASS_NOT_ON_SALE)
+        val season = findSeason(seasonCode)
 
         return FestivalPassSales.calculate(
             requestRepository.findAllBySeasonIdWithUser(season.id),
@@ -121,6 +126,16 @@ class SuperAdminFestivalPassFacade(
             dailyOrderStatisticRepository.countOpenedWorkspaces(season.startsOn, season.endsOn)
         )
     }
+
+    fun getFunnel(seasonCode: String): FestivalPassFunnelDto {
+        val season = findSeason(seasonCode)
+        val visits = festivalPassVisitReader.read(season, LocalDate.now()).visits
+
+        return FestivalPassFunnel.calculate(visits, requestRepository.findAllBySeasonIdWithUser(season.id))
+    }
+
+    private fun findSeason(code: String): FestivalPassSeason =
+        seasonRepository.findByCode(code) ?: throw CustomException(ErrorCode.FESTIVAL_PASS_NOT_ON_SALE)
 
     fun issue(username: String, requestId: Long, body: IssueFestivalPassRequestBody) {
         val handledBy = nameOf(username)
