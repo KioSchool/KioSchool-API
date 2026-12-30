@@ -101,6 +101,9 @@ portone:
 bolta:
   # 넣으면 예금주 조회가 PortOne 대신 볼타로 간다 (PortOne V1은 2026-12-31 종료)
   api-key: "${BOLTA_API_KEY:}"
+recap:
+  # RECAP을 만드는 프로그램이 보내는 열쇠. 비우면 /recap-worker 주소를 모두 막는다
+  worker-token: "${RECAP_WORKER_TOKEN:}"
 google-analytics:
   # 비우면 슈퍼어드민의 "패스 화면을 본 주점"만 불러오지 못한다
   property-id: "${GA_PROPERTY_ID:}"

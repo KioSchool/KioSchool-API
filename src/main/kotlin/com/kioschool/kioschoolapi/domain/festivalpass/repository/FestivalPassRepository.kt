@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Repository
@@ -28,6 +29,13 @@ interface FestivalPassRepository : JpaRepository<FestivalPass, Long> {
 
     @Query("select p from FestivalPass p join fetch p.user join fetch p.season s where s.id = :seasonId")
     fun findAllBySeasonIdWithUserAndSeason(@Param("seasonId") seasonId: Long): List<FestivalPass>
+
+    /** 취소하지 않은 패스 가운데 시즌이 그 기간에 걸친 것. */
+    @Query(
+        "select p from FestivalPass p join fetch p.user join fetch p.season s " +
+            "where p.revokedAt is null and s.startsOn <= :until and s.endsOn >= :since"
+    )
+    fun findAllIssuedInSeasonsBetween(@Param("since") since: LocalDate, @Param("until") until: LocalDate): List<FestivalPass>
 
     fun findAllByRevokedAtIsNullAndIssuedAtGreaterThanEqualAndIssuedAtLessThan(
         from: LocalDateTime,

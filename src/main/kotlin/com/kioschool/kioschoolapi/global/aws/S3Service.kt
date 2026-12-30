@@ -1,6 +1,8 @@
 package com.kioschool.kioschoolapi.global.aws
 
+import com.amazonaws.HttpMethod
 import com.amazonaws.services.s3.AmazonS3Client
+import com.amazonaws.services.s3.model.GeneratePresignedUrlRequest
 import com.amazonaws.services.s3.model.ObjectMetadata
 import com.kioschool.kioschoolapi.global.error.ErrorCode
 import com.kioschool.kioschoolapi.global.error.exception.CustomException
@@ -12,6 +14,9 @@ import org.springframework.stereotype.Service
 import org.springframework.web.multipart.MultipartFile
 import java.io.ByteArrayInputStream
 import java.io.InputStream
+import java.time.Duration
+import java.time.Instant
+import java.util.Date
 
 @Service
 class S3Service(
@@ -94,6 +99,14 @@ class S3Service(
      */
     fun getPublicUrl(path: String): String =
         amazonS3Client.getUrl(bucketName, path).toString()
+
+    /** 서버를 거치지 않고 그 자리에 바로 올릴 수 있는 주소. 올릴 때 같은 contentType을 보내야 한다. */
+    fun createUploadUrl(path: String, contentType: String, lifetime: Duration): String {
+        val request = GeneratePresignedUrlRequest(bucketName, path, HttpMethod.PUT)
+            .withExpiration(Date.from(Instant.now().plus(lifetime)))
+            .withContentType(contentType)
+        return amazonS3Client.generatePresignedUrl(request).toString()
+    }
 
     /**
      * 원본을 그대로 올린다. [uploadResizedWebpImage]는 400px로 축소하므로

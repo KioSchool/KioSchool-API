@@ -73,17 +73,20 @@ class FestivalPassService(
         }
     }
 
-    /** 패스는 주점을 만든 계정의 것이라, 누가 부르든 주인의 패스를 본다. */
     fun checkUnlocked(user: User, workspace: Workspace, date: LocalDate) {
-        if (date !in findUnlockedDates(user, workspace, listOf(date))) {
-            throw CustomException(ErrorCode.FESTIVAL_PASS_REQUIRED)
-        }
+        if (user.role == UserRole.SUPER_ADMIN) return
+        if (!isUnlocked(workspace, date)) throw CustomException(ErrorCode.FESTIVAL_PASS_REQUIRED)
     }
 
-    /** 보려는 날짜 가운데 열려 있는 것만 준다. */
-    fun findUnlockedDates(user: User, workspace: Workspace, dates: List<LocalDate>): Set<LocalDate> {
-        if (user.role == UserRole.SUPER_ADMIN) return dates.toSet()
+    /** 패스는 주점을 만든 계정의 것이라, 누가 부르든 주인의 패스를 본다. */
+    fun isUnlocked(workspace: Workspace, date: LocalDate): Boolean =
+        findUnlockedDates(workspace, listOf(date)).isNotEmpty()
 
+    /** 보려는 날짜 가운데 열려 있는 것만 준다. */
+    fun findUnlockedDates(user: User, workspace: Workspace, dates: List<LocalDate>): Set<LocalDate> =
+        if (user.role == UserRole.SUPER_ADMIN) dates.toSet() else findUnlockedDates(workspace, dates)
+
+    private fun findUnlockedDates(workspace: Workspace, dates: List<LocalDate>): Set<LocalDate> {
         val seasons = passRepository.findIssued(workspace.owner.id).map { it.season }
         return dates.filter { date -> seasons.any { date in it } }.toSet()
     }

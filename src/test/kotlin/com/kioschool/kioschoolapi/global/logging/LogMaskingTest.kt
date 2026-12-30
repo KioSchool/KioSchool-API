@@ -1,6 +1,7 @@
 package com.kioschool.kioschoolapi.global.logging
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.kioschool.kioschoolapi.domain.recap.dto.RecapFileDto
 import com.kioschool.kioschoolapi.global.logging.annotation.LogMasked
 import com.kioschool.kioschoolapi.global.logging.annotation.Masked
 import com.kioschool.kioschoolapi.global.logging.util.LogMasking
@@ -102,6 +103,14 @@ class LogMaskingTest : DescribeSpec({
 
         it("masks an email without a domain completely") {
             LogMasking.maskValue("email", "not-an-email") shouldBe "****"
+        }
+
+        it("RECAP 파일을 올릴 수 있는 주소와 공유 주소를 가린다") {
+            val json = mapper.writeValueAsString(RecapFileDto("https://s3/up?sign=abc", "video/mp4", "https://s3/a.mp4"))
+
+            json shouldNotContain "sign=abc"
+            json shouldContain "https://s3/a.mp4"
+            LogMasking.maskValue("shareToken", "70594cb3") shouldBe "****"
         }
 
         it("handles field paths of validation errors") {

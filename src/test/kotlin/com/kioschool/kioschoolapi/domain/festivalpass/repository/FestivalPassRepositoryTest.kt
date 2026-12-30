@@ -113,6 +113,24 @@ class FestivalPassRepositoryTest : DescribeSpec({
         }
     }
 
+    describe("findAllIssuedInSeasonsBetween") {
+        it("그 기간에 걸친 시즌의 취소하지 않은 패스를 준다") {
+            fun pass(name: String, startsOn: LocalDate) = persist(
+                FestivalPass(newUser(name), newSeason(name, startsOn), null, 207L, "컴공 주점", now, "관리자")
+            )
+            val spring = pass("spring", LocalDate.of(2027, 1, 1))
+            val fall = pass("fall", LocalDate.of(2027, 7, 1))
+            pass("revoked", LocalDate.of(2027, 1, 1)).revokedAt = now
+            entityManager.flush()
+
+            fun find(since: LocalDate, until: LocalDate) =
+                passRepository.findAllIssuedInSeasonsBetween(since, until).map { it.id }.toSet()
+
+            find(LocalDate.of(2027, 5, 16), LocalDate.of(2027, 5, 23)) shouldBe setOf(spring.id)
+            find(LocalDate.of(2027, 6, 28), LocalDate.of(2027, 7, 5)) shouldBe setOf(spring.id, fall.id)
+        }
+    }
+
     describe("재알림") {
         fun newRequest(
             lastSubmittedAt: LocalDateTime,
