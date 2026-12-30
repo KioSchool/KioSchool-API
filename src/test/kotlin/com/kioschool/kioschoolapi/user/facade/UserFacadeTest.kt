@@ -76,6 +76,8 @@ class UserFacadeTest : DescribeSpec({
 
     afterTest {
         clearAllMocks()
+        // 테스트 클래스끼리 같이 쓰는 객체라, 슈퍼어드민으로 바꾼 채 두면 다음에 도는 클래스가 실패한다.
+        SampleEntity.user.role = UserRole.ADMIN
     }
 
     describe("login") {

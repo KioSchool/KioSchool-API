@@ -242,7 +242,7 @@ class OrderFacade(
         if (orderProduct.order.workspace.id != workspaceId) throw CustomException(ErrorCode.WORKSPACE_INACCESSIBLE)
         val before = orderProduct.servedCount
         if (orderProduct.isSet()) {
-            // 세트는 "세트 n개분"으로 모든 구성품을 맞춘다. 일반 상품은 지금처럼 범위 검사를 하지 않는다.
+            // 세트는 세트 완료 수에 맞춰 구성품도 함께 늘리거나 줄인다. 일반 상품은 지금처럼 범위 검사를 하지 않는다.
             if (servedCount !in 0..orderProduct.quantity) throw CustomException(ErrorCode.INVALID_INPUT)
             orderProduct.serveAllComponents(servedCount)
         } else {

@@ -9,10 +9,10 @@ import com.kioschool.kioschoolapi.domain.statistics.service.StatisticsCalculator
 import com.kioschool.kioschoolapi.domain.workspace.repository.WorkspaceRepository
 import com.kioschool.kioschoolapi.domain.workspace.repository.WorkspaceTableRepository
 import com.kioschool.kioschoolapi.global.common.enums.OrderStatus
-import jakarta.transaction.Transactional
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -25,7 +25,8 @@ class Scheduler(
     private val workspaceRepository: WorkspaceRepository,
     private val statisticsCalculator: StatisticsCalculator,
     private val dailyOrderStatisticRepository: DailyOrderStatisticRepository,
-    private val dailyInsightCardGenerationService: DailyInsightCardGenerationService
+    private val dailyInsightCardGenerationService: DailyInsightCardGenerationService,
+    private val transactionTemplate: TransactionTemplate
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -34,28 +35,40 @@ class Scheduler(
         orderService.resetAllOrderNumber()
     }
 
-    @Transactional
+    // 주점마다 따로 저장한다. 한 트랜잭션으로 묶으면 한 곳의 DB 오류로 모든 주점이 되돌아가고, 다시 시도해도 저장되지 않는다.
     @Scheduled(cron = "0 0 9 * * *", zone = "Asia/Seoul")
     fun resetAllOrderSession() {
         val maxRetries = 3
         var lastException: Exception? = null
 
         repeat(maxRetries) { attempt ->
+            val failedWorkspaceIds = mutableListOf<Long>()
             try {
-                doResetAllOrderSession()
-                return
+                findWorkspaceIdsToReset().forEach { workspaceId ->
+                    try {
+                        transactionTemplate.executeWithoutResult { resetOrderSessions(workspaceId) }
+                    } catch (e: Exception) {
+                        lastException = e
+                        failedWorkspaceIds.add(workspaceId)
+                    }
+                }
+                if (failedWorkspaceIds.isEmpty()) return
             } catch (e: Exception) {
                 lastException = e
-                log.warn("resetAllOrderSession attempt ${attempt + 1}/$maxRetries failed: ${e.message}")
             }
+            log.warn("resetAllOrderSession attempt ${attempt + 1}/$maxRetries failed: workspaceIds=$failedWorkspaceIds, ${lastException?.message}")
         }
 
         log.error("resetAllOrderSession failed after $maxRetries attempts", lastException)
     }
 
-    private fun doResetAllOrderSession() {
-        val notEndedOrderSessions = orderSessionRepository.findAllByEndAtIsNull()
-        val workspaceTables = workspaceTableRepository.findAllByOrderSessionIsNotNull()
+    private fun findWorkspaceIdsToReset(): Set<Long> =
+        orderSessionRepository.findAllByEndAtIsNull().map { it.workspace.id }.toSet() +
+            workspaceTableRepository.findAllByOrderSessionIsNotNull().map { it.workspace.id }
+
+    private fun resetOrderSessions(workspaceId: Long) {
+        val notEndedOrderSessions = orderSessionRepository.findAllByWorkspaceIdAndEndAtIsNull(workspaceId)
+        val workspaceTables = workspaceTableRepository.findAllByWorkspaceIdAndOrderSessionIsNotNull(workspaceId)
 
         notEndedOrderSessions.forEach { orderSession ->
             val orders = orderService.getAllOrdersByOrderSession(orderSession)
@@ -102,33 +115,29 @@ class Scheduler(
         log.error("generateDailyInsightCards failed after $maxRetries attempts")
     }
 
-    @Transactional
+    // 주점마다 따로 저장한다. 한 트랜잭션으로 묶으면 한 곳의 DB 오류로 그날 통계가 모두 되돌아간다.
     @Scheduled(cron = "0 5 9 * * *", zone = "Asia/Seoul")
     fun generateDailyStatistics() {
         val referenceDate = LocalDate.now().minusDays(1)
-        val workspaces = workspaceRepository.findAll()
 
-        workspaces.forEach { workspace ->
-            if (dailyOrderStatisticRepository.findByWorkspaceIdAndReferenceDate(
-                    workspace.id,
-                    referenceDate
-                ).isEmpty
-            ) {
-                try {
-                    val statistic = statisticsCalculator.calculate(workspace.id, referenceDate)
-                    if (statistic.isIdleDay()) return@forEach
-                    if (statistic.totalOrders < FESTIVAL_CALENDAR_MIN_ORDERS) {
-                        statistic.excludedFromCalendar = true
-                    }
-                    dailyOrderStatisticRepository.save(statistic)
-                } catch (e: Exception) {
-                    log.error(
-                        "Failed to generate daily statistics for workspace ${workspace.id}",
-                        e
-                    )
-                }
+        workspaceRepository.findAll().forEach { workspace ->
+            try {
+                transactionTemplate.executeWithoutResult { generateDailyStatistic(workspace.id, referenceDate) }
+            } catch (e: Exception) {
+                log.error("Failed to generate daily statistics for workspace ${workspace.id}", e)
             }
         }
+    }
+
+    private fun generateDailyStatistic(workspaceId: Long, referenceDate: LocalDate) {
+        if (dailyOrderStatisticRepository.findByWorkspaceIdAndReferenceDate(workspaceId, referenceDate).isPresent) return
+
+        val statistic = statisticsCalculator.calculate(workspaceId, referenceDate)
+        if (statistic.isIdleDay()) return
+        if (statistic.totalOrders < FESTIVAL_CALENDAR_MIN_ORDERS) {
+            statistic.excludedFromCalendar = true
+        }
+        dailyOrderStatisticRepository.save(statistic)
     }
 
     companion object {

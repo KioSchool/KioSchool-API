@@ -13,7 +13,11 @@ class GlobalObservationAspect(
     private val observationRegistry: ObservationRegistry
 ) {
     // domain 하위의 모든 Facade와 Service 내의 메서드를 전부 캡처합니다
-    @Around("execution(* com.kioschool.kioschoolapi.domain..*Facade.*(..)) || execution(* com.kioschool.kioschoolapi.domain..*Service.*(..))")
+    @Around(
+        "$WITHIN_APP && " +
+            "(execution(* com.kioschool.kioschoolapi.domain..*Facade.*(..)) || " +
+            "execution(* com.kioschool.kioschoolapi.domain..*Service.*(..)))"
+    )
     fun observeAllDomainMethods(joinPoint: ProceedingJoinPoint): Any? {
         val className = joinPoint.signature.declaringType.simpleName
         val methodName = joinPoint.signature.name
