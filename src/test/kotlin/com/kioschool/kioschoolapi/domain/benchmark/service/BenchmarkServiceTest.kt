@@ -1,5 +1,6 @@
 package com.kioschool.kioschoolapi.domain.benchmark.service
 
+import com.kioschool.kioschoolapi.domain.benchmark.benchmarkDay
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkDay
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkGroupDto
 import com.kioschool.kioschoolapi.domain.benchmark.enums.BenchmarkGroupCode
@@ -29,7 +30,7 @@ class BenchmarkServiceTest : DescribeSpec({
     val others = 101L..112L
 
     fun opened(workspaceIds: Iterable<Long>, date: LocalDate) =
-        workspaceIds.map { BenchmarkDay(it, ownerId = it, date, usedTableCount = 10) }
+        workspaceIds.map { benchmarkDay(it, date) }
 
     fun givenDays(days: List<BenchmarkDay>) {
         every { statisticRepository.findBenchmarkDays(any()) } returns days
@@ -97,6 +98,23 @@ class BenchmarkServiceTest : DescribeSpec({
 
             similar.group shouldBe BenchmarkGroupCode.SIMILAR_TABLES
             similar.workspaceCount shouldBe 12
+        }
+    }
+
+    describe("getSimilarTables") {
+        it("그 날짜의 직전 두 시즌에서 테이블 수가 비슷한 주점을 고른다") {
+            val group = sut.getSimilarTables(workspace, festivalDay.plusDays(1))
+
+            group.code shouldBe BenchmarkGroupCode.SIMILAR_TABLES
+            group.workspaceCount shouldBe 12
+            // 지금 하고 있는 봄 시즌의 5/20은 넣지 않는다
+            group.days.map { it.date }.distinct() shouldBe listOf(lastFall)
+        }
+
+        it("가을 첫날을 준비하면 방금 끝난 봄도 넣는다") {
+            val group = sut.getSimilarTables(workspace, LocalDate.of(2027, 7, 1))
+
+            group.days.map { it.date }.toSet() shouldBe setOf(lastFall, festivalDay)
         }
     }
 })

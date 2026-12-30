@@ -1,5 +1,6 @@
 package com.kioschool.kioschoolapi.domain.benchmark.service
 
+import com.kioschool.kioschoolapi.domain.benchmark.benchmarkDay
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkDay
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkTarget
 import com.kioschool.kioschoolapi.domain.benchmark.enums.BenchmarkGroupCode
@@ -12,7 +13,7 @@ class BenchmarkGroupingTest : DescribeSpec({
     val target = BenchmarkTarget(workspaceId = 1, ownerId = 1, tableCount = 25)
 
     fun day(workspaceId: Long, on: LocalDate = date, usedTables: Int = 10, ownerId: Long = workspaceId) =
-        BenchmarkDay(workspaceId, ownerId, on, usedTables)
+        benchmarkDay(workspaceId, on, ownerId, usedTables)
 
     describe("비교에 넣는 주점") {
         it("우리도 기록이 있으면 센다") {

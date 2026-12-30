@@ -344,6 +344,25 @@ object SampleEntity {
     ) = Product(name = name, description = "", price = price, status = status, workspace = workspace)
         .apply { setId(id) }
 
+    /** 그 시각에 들어온 주문. 메뉴 하나는 SalesItem이다. */
+    fun newSalesOrder(id: Long, at: LocalDateTime, vararg items: SalesItem) = Order(
+        workspace = newWorkspace(1),
+        tableNumber = 1,
+        customerName = "test",
+        orderNumber = id,
+        orderSession = null
+    ).apply {
+        setId(id)
+        createdAt = at
+        items.forEach {
+            orderProducts.add(
+                OrderProduct(this, it.productId, it.name, it.price, it.quantity, totalPrice = it.price * it.quantity)
+            )
+        }
+    }
+
+    data class SalesItem(val productId: Long, val quantity: Int = 1, val price: Int = 1000, val name: String = "product$productId")
+
     // 연결 상품 목록의 원소 하나가 구성품 하나. null이면 연결 상품 없는 구성품
     fun newSetProduct(
         id: Long,
