@@ -64,6 +64,20 @@ class ProductStatusLogRepositoryTest : DescribeSpec({
 
     fun find() = repository.findProductStatusLogs(1, start, end)
 
+    describe("findTableCountLogsSince") {
+        it("그때부터 테이블 수를 바꾼 기록만 시각 순으로 읽는다") {
+            fun save(at: LocalDateTime, field: String = "table_count", workspaceId: Long = 1) =
+                saveLog(at, workspaceId, ChangeTargetType.WORKSPACE, field, "30")
+            save(end.plusDays(3))
+            save(start)
+            save(start.minusSeconds(1))
+            save(start.plusHours(1), field = "use_postpaid")
+            save(start.plusHours(1), workspaceId = 2)
+
+            repository.findTableCountLogsSince(1, start).map { it.createdAt } shouldBe listOf(start, end.plusDays(3))
+        }
+    }
+
     describe("findProductStatusLogs") {
         it("영업일이 시작한 때부터 끝나기 전까지 바뀐 것을 시각 순으로 읽는다") {
             saveLog(at = start.plusHours(3), newValue = "HIDDEN")

@@ -1,6 +1,5 @@
 package com.kioschool.kioschoolapi.domain.statistics.service
 
-import com.kioschool.kioschoolapi.domain.changelog.repository.ChangeLogRepository
 import com.kioschool.kioschoolapi.domain.order.entity.Order
 import com.kioschool.kioschoolapi.domain.order.repository.OrderRepository
 import com.kioschool.kioschoolapi.domain.order.repository.OrderSessionRepository
@@ -8,12 +7,10 @@ import com.kioschool.kioschoolapi.domain.statistics.dto.*
 import com.kioschool.kioschoolapi.domain.statistics.entity.DailyOrderStatistic
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
 import com.kioschool.kioschoolapi.domain.workspace.repository.WorkspaceRepository
-import com.kioschool.kioschoolapi.global.common.enums.OrderStatus
 import com.kioschool.kioschoolapi.global.common.util.BusinessDay
 import org.springframework.stereotype.Component
 import java.time.Duration
 import java.time.LocalDate
-import java.time.LocalDateTime
 
 @Component
 class StatisticsCalculator(
@@ -21,13 +18,8 @@ class StatisticsCalculator(
     private val orderSessionRepository: OrderSessionRepository,
     private val dailyOrderStatisticRepository: DailyOrderStatisticRepository,
     private val workspaceRepository: WorkspaceRepository,
-    private val changeLogRepository: ChangeLogRepository
+    private val servedTimeReader: ServedTimeReader
 ) {
-    companion object {
-        // change_log는 2026-10-09 밤부터 쌓였다. 그 전 영업일은 updatedAt으로 대신한다
-        private val CHANGE_LOG_FIRST_FULL_DAY = LocalDate.of(2026, 10, 10)
-    }
-
     fun calculate(workspaceId: Long, referenceDate: LocalDate): DailyOrderStatistic {
         val workspace = workspaceRepository.findById(workspaceId)
             .orElseThrow { IllegalArgumentException("Workspace not found") }
@@ -160,30 +152,7 @@ class StatisticsCalculator(
     }
 
     private fun activityOf(workspaceId: Long, referenceDate: LocalDate, orders: List<Order>): DailyActivity =
-        DailyActivityCalculator.calculate(orders, findServedTimes(workspaceId, referenceDate, orders))
-
-    // 주문 id → 음식이 나간 시각. 지금 SERVED인 주문만 센다
-    private fun findServedTimes(
-        workspaceId: Long,
-        referenceDate: LocalDate,
-        orders: List<Order>
-    ): Map<Long, LocalDateTime> {
-        val servedOrders = orders.filter { it.status == OrderStatus.SERVED }
-        if (servedOrders.isEmpty()) return emptyMap()
-
-        // 마감 직전 주문은 영업일이 끝난 뒤에 나갈 수 있다. 기록이 오름차순이라 마지막 값이 남는다
-        val loggedAt = changeLogRepository.findOrderServedLogs(
-            workspaceId,
-            BusinessDay.startOf(referenceDate),
-            BusinessDay.endOf(referenceDate).plusMinutes(90)
-        ).associate { it.targetId to it.createdAt!! }
-
-        return servedOrders
-            .mapNotNull { order ->
-                val servedAt = loggedAt[order.id]
-                    ?: order.updatedAt.takeIf { referenceDate < CHANGE_LOG_FIRST_FULL_DAY }
-                servedAt?.let { order.id to it }
-            }
-            .toMap()
-    }
+        DailyActivityCalculator.calculate(
+            orders, servedTimeReader.findServedTimes(workspaceId, referenceDate, orders)
+        )
 }

@@ -5,7 +5,10 @@ import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassServic
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.HalfHourlyMenuSalesDto
 import com.kioschool.kioschoolapi.domain.menuname.enums.MenuKind
 import com.kioschool.kioschoolapi.domain.menuname.service.MenuNameService
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuPairDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuPairsDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSaleDto
+import com.kioschool.kioschoolapi.domain.salesrecord.dto.PairedMenuDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.MenuSalesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutSummaryDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.SoldOutsDto
@@ -83,6 +86,35 @@ class SalesRecordFacadeTest : DescribeSpec({
 
             sut.getMenuSales("admin", 1L, date, date).menus.map { it.kind } shouldBe
                 listOf(MenuKind.FOOD, MenuKind.DRINK, MenuKind.ENTRY_FEE, null)
+        }
+    }
+
+    describe("테이블 사용, 나간 시간, 함께 주문한 메뉴") {
+        val period = BusinessPeriod(date, date.plusDays(1))
+
+        it("패스가 없으면 기록을 읽지 않는다") {
+            givenLocked(date)
+
+            listOf(
+                { sut.getTableUsage("admin", 1L, date) },
+                { sut.getServingTimes("admin", 1L, date) },
+                { sut.getMenuPairs("admin", 1L, period) }
+            ).forEach { call ->
+                shouldThrow<CustomException> { call() }.errorCode shouldBe ErrorCode.FESTIVAL_PASS_REQUIRED
+            }
+
+            verify { salesRecordService wasNot Called }
+        }
+
+        it("함께 주문한 메뉴에 음식인지 음료인지 붙여 준다") {
+            val pair = MenuPairDto(3, listOf(PairedMenuDto(11, "두부김치", 16_000), PairedMenuDto(12, "콜라", 2_000)))
+            every { salesRecordService.getMenuPairs(1L, period) } returns MenuPairsDto(5, listOf(pair, pair))
+            every { menuNameService.getDictionary(setOf("두부김치", "콜라")) } returns menuNameDictionary()
+
+            val pairs = sut.getMenuPairs("admin", 1L, period)
+
+            pairs.orderCount shouldBe 5
+            pairs.pairs.last().products.map { it.kind } shouldBe listOf(MenuKind.FOOD, MenuKind.DRINK)
         }
     }
 
