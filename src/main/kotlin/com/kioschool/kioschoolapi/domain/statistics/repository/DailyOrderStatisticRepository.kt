@@ -105,7 +105,7 @@ interface DailyOrderStatisticRepository : JpaRepository<DailyOrderStatistic, Lon
     @Query(
         """
         SELECT new com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkDay(
-            w.id, o.id, d.referenceDate, d.usedTableCount, d.totalOrders, d.firstOrderAt, d.lastOrderAt
+            w.id, o.id, d.referenceDate, d.usedTableCount, d.totalOrders, d.totalRevenue, d.firstOrderAt, d.lastOrderAt
         )
         FROM DailyOrderStatistic d
         JOIN d.workspace w

@@ -9,6 +9,7 @@ import com.kioschool.kioschoolapi.domain.festival.dto.FestivalPhase
 import com.kioschool.kioschoolapi.domain.festival.dto.FestivalSource
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalFinder
 import com.kioschool.kioschoolapi.domain.festival.service.WorkspaceOperatingDayService
+import com.kioschool.kioschoolapi.domain.festivalpass.facade.FestivalPassGate
 import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.PrepQuantityRequest
 import com.kioschool.kioschoolapi.domain.salesrecord.service.PrepBase
@@ -35,7 +36,7 @@ class PrepQuantityFacadeTest : DescribeSpec({
     val salesRecordService = mockk<SalesRecordService>()
     val benchmarkService = mockk<BenchmarkService>()
     val sut = PrepQuantityFacade(
-        userService, workspaceService, festivalPassService, festivalFinder,
+        FestivalPassGate(userService, workspaceService, festivalPassService), festivalFinder,
         workspaceOperatingDayService, salesRecordService, benchmarkService
     )
 

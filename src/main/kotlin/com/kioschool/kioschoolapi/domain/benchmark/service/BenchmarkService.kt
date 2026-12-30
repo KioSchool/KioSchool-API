@@ -37,6 +37,8 @@ class BenchmarkService(
     fun getSimilarTables(workspace: Workspace, date: LocalDate): BenchmarkGroup =
         BenchmarkGrouping.similarTables(findDays(), targetOf(workspace), findMadeTableCounts(), date)
 
+    fun getAllTime(workspace: Workspace): BenchmarkGroup = BenchmarkGrouping.allTime(findDays(), targetOf(workspace))
+
     private fun targetOf(workspace: Workspace) =
         BenchmarkTarget(workspace.id, workspace.owner.id, workspace.tableCount)
 

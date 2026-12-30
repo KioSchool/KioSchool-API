@@ -10,6 +10,7 @@ data class BenchmarkDay(
     val date: LocalDate,
     val usedTableCount: Int,
     val totalOrders: Int,
+    val totalRevenue: Long,
     val firstOrderAt: LocalDateTime,
     val lastOrderAt: LocalDateTime
 )

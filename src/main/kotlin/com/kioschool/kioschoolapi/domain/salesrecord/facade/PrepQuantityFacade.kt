@@ -4,32 +4,26 @@ import com.kioschool.kioschoolapi.domain.benchmark.service.BenchmarkService
 import com.kioschool.kioschoolapi.domain.festival.dto.FestivalDayDto
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalFinder
 import com.kioschool.kioschoolapi.domain.festival.service.WorkspaceOperatingDayService
-import com.kioschool.kioschoolapi.domain.festivalpass.service.FestivalPassService
+import com.kioschool.kioschoolapi.domain.festivalpass.facade.FestivalPassGate
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.PrepQuantitiesDto
 import com.kioschool.kioschoolapi.domain.salesrecord.dto.PrepQuantityRequest
 import com.kioschool.kioschoolapi.domain.salesrecord.service.PrepQuantityCalculator
 import com.kioschool.kioschoolapi.domain.salesrecord.service.SalesRecordService
 import com.kioschool.kioschoolapi.domain.statistics.entity.DailyOrderStatistic
-import com.kioschool.kioschoolapi.domain.user.service.UserService
-import com.kioschool.kioschoolapi.domain.workspace.service.WorkspaceService
 import org.springframework.stereotype.Component
 import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Component
 class PrepQuantityFacade(
-    private val userService: UserService,
-    private val workspaceService: WorkspaceService,
-    private val festivalPassService: FestivalPassService,
+    private val festivalPassGate: FestivalPassGate,
     private val festivalFinder: FestivalFinder,
     private val workspaceOperatingDayService: WorkspaceOperatingDayService,
     private val salesRecordService: SalesRecordService,
     private val benchmarkService: BenchmarkService
 ) {
     fun getPrepQuantities(username: String, workspaceId: Long, request: PrepQuantityRequest): PrepQuantitiesDto {
-        workspaceService.checkAccessible(username, workspaceId)
-        val workspace = workspaceService.getWorkspace(workspaceId)
-        festivalPassService.checkUnlocked(userService.getUser(username), workspace, request.date)
+        val workspace = festivalPassGate.open(username, workspaceId, request.date)
 
         return PrepQuantityCalculator.calculate(
             request = request,
