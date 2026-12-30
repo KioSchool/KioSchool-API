@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS"
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+  <!-- 규칙으로 모르는 메뉴 이름이 어느 묶음인지. menu_group이 비어 있으면 물어봤지만 모르는 이름이다. -->
+  <changeSet author="ji-inpark" id="menu-name-1">
+    <createTable tableName="menu_name">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="normalized_name" type="VARCHAR(255)">
+        <constraints nullable="false" unique="true" uniqueConstraintName="uk_menu_name"/>
+      </column>
+      <column name="menu_group" type="VARCHAR(40)"/>
+      <column name="decided_by" type="VARCHAR(20)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+    </createTable>
+  </changeSet>
+
+  <!-- 같은 메뉴를 판 주점들의 가격. 매일 다시 계산해 통째로 바꾼다. -->
+  <changeSet author="ji-inpark" id="menu-price-benchmark-1">
+    <createTable tableName="menu_price_benchmark">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="menu_group" type="VARCHAR(40)">
+        <constraints nullable="false" unique="true" uniqueConstraintName="uk_menu_price_benchmark"/>
+      </column>
+      <column name="workspace_count" type="INT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="price_p25" type="INT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="price_median" type="INT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="price_p75" type="INT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="quantity_share" type="DOUBLE PRECISION">
+        <constraints nullable="false"/>
+      </column>
+      <column name="workspace_share" type="DOUBLE PRECISION">
+        <constraints nullable="false"/>
+      </column>
+      <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+    </createTable>
+  </changeSet>
+
+</databaseChangeLog>

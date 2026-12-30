@@ -1,5 +1,6 @@
 package com.kioschool.kioschoolapi.domain.festivalpass.facade
 
+import com.kioschool.kioschoolapi.domain.benchmark.service.DailySalesSurvey
 import com.kioschool.kioschoolapi.domain.festival.dto.FestivalDayDto
 import com.kioschool.kioschoolapi.domain.festival.dto.FestivalDto
 import com.kioschool.kioschoolapi.domain.festival.dto.FestivalPhase
@@ -231,6 +232,7 @@ class SuperAdminFestivalPassFacadeTest : DescribeSpec({
             summary.season shouldBe null
             summary.soldCount shouldBe 0
             summary.revenue shouldBe 0L
+            summary.dailySalesSurvey.surveyedUntil shouldBe DailySalesSurvey.SURVEYED_UNTIL
         }
 
         it("오늘 발급한 수와 파는 시즌의 판매를 센다") {

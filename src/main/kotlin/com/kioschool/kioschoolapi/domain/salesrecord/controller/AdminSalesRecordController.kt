@@ -24,7 +24,7 @@ class AdminSalesRecordController(
     @Operation(
         summary = "메뉴 판매 조회",
         description = "기간 안에 메뉴마다 몇 개 팔렸는지 많이 팔린 순으로 반환합니다. 날짜는 영업일(09:00 ~ 익일 09:00)이고 14일까지 고를 수 있습니다. " +
-            "이름은 그 기간에 마지막으로 팔린 이름이라 지운 메뉴도 나옵니다."
+            "이름은 그 기간에 마지막으로 팔린 이름이라 지운 메뉴도 나옵니다. kind는 음식, 음료, 자리 값, 기타 가운데 하나이고 모르는 이름이면 null입니다."
     )
     @GetMapping("/menu-sales")
     fun getMenuSales(

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS"
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+  <!-- 팔린 메뉴 수에서 0원 상품(직원 호출, 물티슈)을 뺀다. 이 기준을 정하기 전에 채운 날만 다시 센다. 상태 3은 취소한 주문. -->
+  <changeSet author="ji-inpark" id="daily-order-statistic-sold-menu-count-1">
+    <sql>
+      UPDATE daily_order_statistic s
+      SET sold_menu_count = (
+        SELECT count(*)
+        FROM (
+          SELECT op.product_id
+          FROM order_product op
+          JOIN "order" o ON o.id = op.order_id
+          WHERE o.workspace_id = s.workspace_id
+            AND o.status &lt;&gt; 3
+            AND o.created_at &gt;= s.reference_date + interval '9 hours'
+            AND o.created_at &lt; s.reference_date + interval '33 hours'
+            AND op.product_price &gt; 0
+          GROUP BY op.product_id
+          HAVING sum(op.quantity) &gt;= 3
+        ) sold
+      )
+      WHERE s.sold_menu_count IS NOT NULL
+    </sql>
+    <rollback/>
+  </changeSet>
+
+</databaseChangeLog>

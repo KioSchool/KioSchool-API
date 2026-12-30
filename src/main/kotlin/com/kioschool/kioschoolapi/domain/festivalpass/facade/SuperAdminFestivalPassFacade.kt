@@ -1,7 +1,9 @@
 package com.kioschool.kioschoolapi.domain.festivalpass.facade
 
+import com.kioschool.kioschoolapi.domain.benchmark.service.DailySalesSurvey
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalFinder
 import com.kioschool.kioschoolapi.domain.festival.service.FestivalPosition
+import com.kioschool.kioschoolapi.domain.festivalpass.dto.DailySalesSurveyDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassHistoryDto
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassReasonRequestBody
 import com.kioschool.kioschoolapi.domain.festivalpass.dto.FestivalPassSalesDto
@@ -64,7 +66,10 @@ class SuperAdminFestivalPassFacade(
             freeIssuedTodayCount = issuedToday.count { it.request == null },
             season = season?.code,
             soldCount = sold.size,
-            revenue = sold.sumOf { it.amount.toLong() }
+            revenue = sold.sumOf { it.amount.toLong() },
+            dailySalesSurvey = DailySalesSurveyDto(
+                DailySalesSurvey.SURVEYED_UNTIL, DailySalesSurvey.isOutdated(today)
+            )
         )
     }
 

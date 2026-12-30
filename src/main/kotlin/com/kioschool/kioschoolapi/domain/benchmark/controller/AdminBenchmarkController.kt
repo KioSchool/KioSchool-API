@@ -2,6 +2,9 @@ package com.kioschool.kioschoolapi.domain.benchmark.controller
 
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkAvailabilityDto
 import com.kioschool.kioschoolapi.domain.benchmark.dto.BenchmarkMetricsDto
+import com.kioschool.kioschoolapi.domain.benchmark.dto.DailySalesDto
+import com.kioschool.kioschoolapi.domain.benchmark.dto.MenuPricesDto
+import com.kioschool.kioschoolapi.domain.benchmark.dto.PopularMenusDto
 import com.kioschool.kioschoolapi.domain.benchmark.enums.BenchmarkMetric
 import com.kioschool.kioschoolapi.domain.benchmark.facade.BenchmarkFacade
 import com.kioschool.kioschoolapi.global.common.util.BusinessPeriod
@@ -50,4 +53,36 @@ class AdminBenchmarkController(
         @RequestParam metrics: List<BenchmarkMetric>
     ): BenchmarkMetricsDto =
         benchmarkFacade.compare(username, workspaceId, BusinessPeriod(startDate, endDate), metrics)
+
+    @Operation(
+        summary = "메뉴 가격을 다른 주점과 비교",
+        description = "지금 시즌의 축제 패스가 필요합니다. 우리 메뉴마다 직전 두 시즌에 같은 메뉴를 판 주점들의 가격 범위를 반환합니다. " +
+            "이름이 달라도 같은 메뉴면 묶습니다. 숨긴 상품과 0원 상품은 뺍니다. " +
+            "같은 메뉴를 찾지 못했거나 세트, 음료처럼 견주기 어려운 메뉴면 NO_SAME_MENU, 판 주점이 15곳이 안 되면 NOT_ENOUGH_PEERS입니다. " +
+            "menuCount는 우리 메뉴 수와, 다른 주점이 하루에 판 메뉴 수의 가운데 값입니다."
+    )
+    @GetMapping("/menu-prices")
+    fun getMenuPrices(@AdminUsername username: String, @RequestParam workspaceId: Long): MenuPricesDto =
+        benchmarkFacade.getMenuPrices(username, workspaceId)
+
+    @Operation(
+        summary = "우리에게 없는 인기 메뉴 조회",
+        description = "지금 시즌의 축제 패스가 필요합니다. 직전 두 시즌에 15곳 이상이 판 음식 가운데 우리 메뉴판에 없는 것을 많은 주점이 판 순으로 반환합니다. " +
+            "workspaceShare는 그 메뉴를 판 주점의 비율, quantityShare는 그 주점들에서 팔린 음식 가운데 그 메뉴의 비율입니다."
+    )
+    @GetMapping("/popular-menus")
+    fun getPopularMenus(@AdminUsername username: String, @RequestParam workspaceId: Long): PopularMenusDto =
+        benchmarkFacade.getPopularMenus(username, workspaceId)
+
+    @Operation(
+        summary = "테이블 수별 하루 매출 조회",
+        description = "지금 시즌의 축제 패스가 필요합니다. 보낸 테이블 수마다 직전 두 시즌에 테이블 수가 비슷했던 주점의 하루 매출과 주문 수를 범위로 반환합니다. " +
+            "비우면 우리 테이블 수로 봅니다. 비슷한 주점이 10곳이 안 되면 NOT_ENOUGH_PEERS입니다."
+    )
+    @GetMapping("/daily-sales")
+    fun getDailySales(
+        @AdminUsername username: String,
+        @RequestParam workspaceId: Long,
+        @RequestParam(required = false) tableCounts: List<Int>?
+    ): DailySalesDto = benchmarkFacade.getDailySales(username, workspaceId, tableCounts.orEmpty())
 }

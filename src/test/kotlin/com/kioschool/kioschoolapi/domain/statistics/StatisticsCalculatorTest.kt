@@ -70,6 +70,7 @@ class StatisticsCalculatorTest : BehaviorSpec({
         every { op1.productId } returns 101L
         every { op1.productName } returns "Beer"
         every { op1.quantity } returns 2
+        every { op1.productPrice } returns 5_000
         every { op1.totalPrice } returns 10000
 
         val order1 = mockk<Order>()
@@ -86,6 +87,7 @@ class StatisticsCalculatorTest : BehaviorSpec({
         every { op2.productId } returns 102L
         every { op2.productName } returns "Chicken"
         every { op2.quantity } returns 1
+        every { op2.productPrice } returns 5_000
         every { op2.totalPrice } returns 20000
         
         val order2 = mockk<Order>()
@@ -167,6 +169,7 @@ class StatisticsCalculatorTest : BehaviorSpec({
             every { op.productId } returns productId
             every { op.productName } returns "Product$productId"
             every { op.quantity } returns productId.toInt()
+            every { op.productPrice } returns 5_000
             every { op.totalPrice } returns productId.toInt() * 1000
 
             val order = mockk<Order>()
@@ -222,6 +225,7 @@ class StatisticsCalculatorTest : BehaviorSpec({
                 every { productId } returns 101L
                 every { productName } returns "Beer"
                 every { quantity } returns beerQuantity
+                every { productPrice } returns 10000
                 every { totalPrice } returns beerQuantity * 10000
             }
             every { this@mockk.id } returns orderedAt.toLocalTime().toSecondOfDay().toLong()

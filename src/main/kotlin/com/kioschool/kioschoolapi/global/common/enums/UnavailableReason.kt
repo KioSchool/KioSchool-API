@@ -8,8 +8,11 @@ enum class UnavailableReason {
     /** 우리 기록이 모자라 계산하지 못했다. */
     NOT_ENOUGH_RECORDS,
 
-    /** 비교할 주점이 10곳이 안 된다. */
+    /** 비교할 주점이 모자란다. 10곳, 메뉴 가격은 15곳부터 비교한다. */
     NOT_ENOUGH_PEERS,
+
+    /** 비교할 같은 메뉴를 찾지 못했다. */
+    NO_SAME_MENU,
 
     /** 사용 종료를 잘 안 눌러서 시간을 알 수 없다. */
     SESSION_END_NOT_RECORDED,
