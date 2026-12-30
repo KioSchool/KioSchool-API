@@ -21,6 +21,6 @@ data class BenchmarkGroup(
         days.filter { it.workspaceId != workspaceId }.groupBy { it.workspaceId }.values.toList()
 
     companion object {
-        private const val MIN_WORKSPACES = 10
+        const val MIN_WORKSPACES = 10
     }
 }

@@ -10,7 +10,9 @@ fun benchmarkDay(
     ownerId: Long = workspaceId,
     usedTableCount: Int = 10,
     totalOrders: Int = 80,
-    totalRevenue: Long = 1_600_000
+    totalRevenue: Long = 1_600_000,
+    stayMinutes: Int? = null,
+    servingMinutes: Int? = null
 ) = BenchmarkDay(
     workspaceId = workspaceId,
     ownerId = ownerId,
@@ -19,5 +21,7 @@ fun benchmarkDay(
     totalOrders = totalOrders,
     totalRevenue = totalRevenue,
     firstOrderAt = date.atTime(18, 46),
-    lastOrderAt = date.atTime(23, 35)
+    lastOrderAt = date.atTime(23, 35),
+    stayMinutes = stayMinutes,
+    servingMinutes = servingMinutes
 )
