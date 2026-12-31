@@ -40,6 +40,10 @@ class FestivalRecap(
     var videoUrl: String? = null
     var videoSeconds: Int? = null
 
+    /** 영상 마지막 장면의 별명 카드를 따로 저장할 수 있게 뽑은 그림. */
+    @Column(length = 512)
+    var nicknameCardUrl: String? = null
+
     /** 프로그램이 이어서 하려고 적어 두는 기록(JSON). 서버는 읽지 않는다. */
     @Column(columnDefinition = "TEXT")
     var progress: String? = null

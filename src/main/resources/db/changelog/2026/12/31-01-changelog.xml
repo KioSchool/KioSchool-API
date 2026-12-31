@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS"
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+  <!-- 영상 마지막 장면의 별명 카드를 따로 저장할 수 있게 뽑은 그림. -->
+  <changeSet author="ji-inpark" id="festival-recap-4">
+    <addColumn tableName="festival_recap">
+      <column name="nickname_card_url" type="VARCHAR(512)"/>
+    </addColumn>
+  </changeSet>
+
+</databaseChangeLog>

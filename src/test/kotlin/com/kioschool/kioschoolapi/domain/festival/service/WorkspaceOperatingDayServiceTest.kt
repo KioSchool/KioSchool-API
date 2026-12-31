@@ -164,13 +164,13 @@ class WorkspaceOperatingDayServiceTest : DescribeSpec({
             shouldFail(ErrorCode.INVALID_OPERATING_DAYS, day(5, 20))
         }
 
-        it("120일까지 된다") {
+        it("184일까지 된다") {
             saved()
 
-            shouldFail(ErrorCode.INVALID_OPERATING_DAYS, day(9, 19))
-            replace(day(9, 18))
+            shouldFail(ErrorCode.INVALID_OPERATING_DAYS, day(11, 22))
+            replace(day(11, 21))
 
-            inserted shouldBe listOf(day(9, 18))
+            inserted shouldBe listOf(day(11, 21))
         }
 
         it("이어진 7일까지 된다") {

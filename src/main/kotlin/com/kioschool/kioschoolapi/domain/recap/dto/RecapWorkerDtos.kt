@@ -61,6 +61,8 @@ data class RecapReportRequestBody(
     val displayName: String? = null,
     val facts: RecapFacts? = null,
     val video: RecapVideo? = null,
+    /** 없어도 RECAP은 연다. */
+    val nicknameCardUrl: String? = null,
     @field:Valid
     val posters: List<PosterReport> = emptyList(),
     val failureReason: String? = null

@@ -19,6 +19,7 @@ import com.kioschool.kioschoolapi.domain.recap.service.RecapService
 import com.kioschool.kioschoolapi.global.aws.S3Service
 import com.kioschool.kioschoolapi.global.common.util.BusinessDay
 import com.kioschool.kioschoolapi.global.discord.service.DiscordService
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Component
 import java.time.Duration
@@ -37,7 +38,9 @@ class RecapWorkerFacade(
     private val productRepository: ProductRepository,
     private val s3Service: S3Service,
     private val discordService: DiscordService,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    @Value("\${cloud.aws.s3.default-path}")
+    private val defaultPath: String
 ) {
     fun claim(workingIds: List<Long>): List<RecapJobDto> =
         recapService.claim(workingIds, LocalDateTime.now()).map { recap ->
@@ -78,7 +81,7 @@ class RecapWorkerFacade(
 
     /** 20MB에 가까운 영상이 API를 거치지 않게 S3에 바로 올릴 주소를 준다. */
     fun createFile(type: RecapFileType): RecapFileDto {
-        val path = "recap/${UUID.randomUUID()}.${type.extension}"
+        val path = "$defaultPath/recap/${UUID.randomUUID()}.${type.extension}"
         return RecapFileDto(
             uploadUrl = s3Service.createUploadUrl(path, type.contentType, UPLOAD_URL_LIFETIME),
             contentType = type.contentType,

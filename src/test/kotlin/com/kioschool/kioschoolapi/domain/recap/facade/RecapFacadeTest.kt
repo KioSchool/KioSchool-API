@@ -41,6 +41,7 @@ class RecapFacadeTest : DescribeSpec({
             this.facts = facts
             videoUrl = "https://s3/video.mp4"
             videoSeconds = 40
+            nicknameCardUrl = "https://s3/card.jpg"
             redrawCount = 1
             posters += FestivalRecapPoster(this, "포장").apply {
                 this.status = PosterStatus.READY
@@ -52,7 +53,7 @@ class RecapFacadeTest : DescribeSpec({
         }
 
     val expected = RecapDto(
-        RecapStatus.READY, date, date.plusDays(2), "공대 주점", facts, RecapVideo("https://s3/video.mp4", 40),
+        RecapStatus.READY, date, date.plusDays(2), "공대 주점", facts, RecapVideo("https://s3/video.mp4", 40), "https://s3/card.jpg",
         listOf(RecapPosterDto(0, "포장", PosterChoice.REDRAWN, "https://s3/1.jpg", "https://s3/2.jpg", false)),
         redrawsLeft = 1, shareToken = "token"
     )
@@ -129,7 +130,7 @@ class RecapFacadeTest : DescribeSpec({
             every { passService.isUnlocked(workspace, date) } returns true
 
             sut.getShared("token") shouldBe SharedRecapDto(
-                date, date.plusDays(2), "공대 주점", facts, RecapVideo("https://s3/video.mp4", 40),
+                date, date.plusDays(2), "공대 주점", facts, RecapVideo("https://s3/video.mp4", 40), "https://s3/card.jpg",
                 listOf(SharedPosterDto("포장", "https://s3/2.jpg"))
             )
         }
