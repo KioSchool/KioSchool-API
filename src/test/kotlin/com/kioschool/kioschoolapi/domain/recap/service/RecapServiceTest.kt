@@ -47,6 +47,7 @@ class RecapServiceTest : DescribeSpec({
     val now = LocalDateTime.of(2027, 5, 23, 9, 20)
     val facts = RecapFacts(182, 240, 0.6, "두부김치", listOf("두부김치", "해장라면"), listOf("night"), 21)
     val video = RecapVideo("https://s3/video.mp4", 40)
+    val nicknameCardUrl = "https://s3/card.jpg"
 
     fun newRecap(startDate: LocalDate = date): FestivalRecap {
         val owner = User("owner", "test", "owner", null, UserRole.ADMIN, members = mutableListOf())
@@ -67,7 +68,7 @@ class RecapServiceTest : DescribeSpec({
         posters: List<PosterReport> = listOf(PosterReport("포장", PosterStatus.READY, "https://s3/1.jpg")),
         finished: Boolean = true
     ) = RecapReportRequestBody(
-        mapper.readTree("""{"상태":"완료"}"""), finished, status, "공대 주점", facts, video, posters
+        mapper.readTree("""{"상태":"완료"}"""), finished, status, "공대 주점", facts, video, nicknameCardUrl, posters
     )
 
     fun opened(): FestivalRecap = newRecap().also {
@@ -128,6 +129,7 @@ class RecapServiceTest : DescribeSpec({
                 this.facts shouldBe facts
                 videoUrl shouldBe video.url
                 videoSeconds shouldBe 40
+                this.nicknameCardUrl shouldBe nicknameCardUrl
                 mapper.readTree(progress)["상태"].asText() shouldBe "완료"
                 posters.map { it.kind to it.originalUrl } shouldBe listOf("포장" to "https://s3/1.jpg")
             }
@@ -139,6 +141,21 @@ class RecapServiceTest : DescribeSpec({
             listOf(report().copy(video = null), report().copy(facts = null), report().copy(displayName = null)).forEach {
                 shouldThrow<CustomException> { sut.report(recap.id, it, now) }.errorCode shouldBe ErrorCode.INVALID_INPUT
             }
+        }
+
+        it("별명 카드가 없어도 열고, 연 뒤에 오면 채운다. 그다음에 빠뜨리고 보내도 지우지 않는다") {
+            val recap = newRecap()
+
+            sut.report(recap.id, report().copy(nicknameCardUrl = null), now)
+            reload(recap).run {
+                status shouldBe RecapStatus.READY
+                this.nicknameCardUrl shouldBe null
+            }
+
+            sut.report(recap.id, report(), now)
+            reload(recap)
+            sut.report(recap.id, report().copy(nicknameCardUrl = null), now)
+            reload(recap).nicknameCardUrl shouldBe nicknameCardUrl
         }
 
         it("한 번 연 것은 다시 돌리는 중에도 닫지 않는다") {
@@ -293,6 +310,16 @@ class RecapServiceTest : DescribeSpec({
 
             sut.report(recap.id, report(posters = listOf(PosterReport("부적", PosterStatus.READY, "https://s3/9.jpg"))), now)
             reload(recap).posters.single().originalUrl shouldBe "https://s3/9.jpg"
+        }
+
+        it("열려 있는데 별명 카드만 없어도 다시 돌린다") {
+            val recap = newRecap()
+            sut.report(recap.id, report().copy(nicknameCardUrl = null), now)
+            reload(recap)
+
+            sut.retry(recap.id, now)
+            reload(recap).status shouldBe RecapStatus.READY
+            sut.claim(emptyList(), now).single().retryRequested shouldBe true
         }
 
         it("다시 돌리다가 프로그램이 꺼지면, 열려 있는 것도 10분 뒤에 다시 내준다") {

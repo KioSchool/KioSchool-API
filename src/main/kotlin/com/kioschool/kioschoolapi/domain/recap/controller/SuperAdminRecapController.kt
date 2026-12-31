@@ -27,7 +27,7 @@ class SuperAdminRecapController(
 
     @Operation(
         summary = "안 된 단계부터 다시 만들기",
-        description = "실패했거나 뺀 포스터가 있는 RECAP에 씁니다. 만드는 중이거나 안 된 것이 없으면 409 RECAP_NOT_RETRYABLE입니다."
+        description = "실패했거나, 뺀 포스터가 있거나, 열렸는데 별명 카드가 없는 RECAP에 씁니다. 만드는 중이거나 안 된 것이 없으면 409 RECAP_NOT_RETRYABLE입니다."
     )
     @PostMapping("/{recapId}/retry")
     fun retry(@PathVariable recapId: Long): SuperAdminRecapDto = superAdminRecapFacade.retry(recapId)

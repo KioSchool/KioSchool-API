@@ -92,6 +92,7 @@ class RecapService(
         recap.facts = body.facts ?: recap.facts
         recap.videoUrl = body.video?.url ?: recap.videoUrl
         recap.videoSeconds = body.video?.durationSeconds ?: recap.videoSeconds
+        recap.nicknameCardUrl = body.nicknameCardUrl ?: recap.nicknameCardUrl
         // 길다고 거절하면 그사이 그린 포스터의 기록까지 잃는다
         recap.failureReason = body.failureReason?.take(FestivalRecap.MAX_FAILURE_REASON_LENGTH)
         body.posters.forEach { recap.apply(it) }
@@ -106,7 +107,9 @@ class RecapService(
     @Transactional
     fun retry(id: Long, now: LocalDateTime): FestivalRecap {
         val recap = getForUpdate(id)
-        val failed = recap.status == RecapStatus.FAILED || recap.posters.any { it.status == PosterStatus.EXCLUDED }
+        val lacksNicknameCard = recap.status == RecapStatus.READY && recap.nicknameCardUrl == null
+        val failed = recap.status == RecapStatus.FAILED || lacksNicknameCard ||
+            recap.posters.any { it.status == PosterStatus.EXCLUDED }
         if (!failed || recap.isLeased(now)) throw CustomException(ErrorCode.RECAP_NOT_RETRYABLE)
 
         recap.retryRequested = true

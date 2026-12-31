@@ -11,6 +11,7 @@ data class SharedRecapDto(
     val displayName: String?,
     val facts: RecapFacts?,
     val video: RecapVideo?,
+    val nicknameCardUrl: String?,
     val posters: List<SharedPosterDto>
 ) {
     companion object {
@@ -20,6 +21,7 @@ data class SharedRecapDto(
             displayName = recap.displayName,
             facts = recap.facts,
             video = recap.video,
+            nicknameCardUrl = recap.nicknameCardUrl,
             posters = recap.posters.filter { it.status == PosterStatus.READY }
                 .map { SharedPosterDto(it.kind, it.selectedUrl!!) }
         )

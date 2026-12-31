@@ -14,6 +14,8 @@ data class RecapDto(
     val displayName: String? = null,
     val facts: RecapFacts? = null,
     val video: RecapVideo? = null,
+    /** 없으면 별명 카드를 보여 주지 않는다. */
+    val nicknameCardUrl: String? = null,
     val posters: List<RecapPosterDto> = emptyList(),
     val redrawsLeft: Int? = null,
     val shareToken: String? = null
@@ -29,6 +31,7 @@ data class RecapDto(
                 displayName = recap.displayName,
                 facts = recap.facts,
                 video = recap.video,
+                nicknameCardUrl = recap.nicknameCardUrl,
                 posters = recap.posters.filter { it.status == PosterStatus.READY }.map {
                     RecapPosterDto(it.id, it.kind, it.selected, it.originalUrl!!, it.redrawnUrl, it.redrawing)
                 },

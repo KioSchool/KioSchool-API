@@ -19,6 +19,7 @@ data class SuperAdminRecapDto(
     /** 숫자와 메뉴 이름 읽기가 끝났으면 있다. */
     val facts: RecapFacts?,
     val video: RecapVideo?,
+    val nicknameCardUrl: String?,
     val posters: List<SuperAdminRecapPosterDto>,
     val redrawsLeft: Int,
     val openedAt: LocalDateTime?
@@ -35,6 +36,7 @@ data class SuperAdminRecapDto(
             failureReason = recap.failureReason,
             facts = recap.facts,
             video = recap.video,
+            nicknameCardUrl = recap.nicknameCardUrl,
             posters = recap.posters.map { SuperAdminRecapPosterDto(it.kind, it.status, it.selectedUrl, it.redrawing) },
             redrawsLeft = recap.redrawsLeft,
             openedAt = recap.openedAt
