@@ -53,7 +53,8 @@ class WorkspaceOperatingDayService(
     }
 
     companion object {
-        private const val MAX_DAYS_AHEAD = 120L
+        // 반년인 시즌의 첫날에도 마지막 날까지 고를 수 있어야 한다
+        private const val MAX_DAYS_AHEAD = 184L
         private const val MAX_RUN_DAYS = 7
     }
 }
