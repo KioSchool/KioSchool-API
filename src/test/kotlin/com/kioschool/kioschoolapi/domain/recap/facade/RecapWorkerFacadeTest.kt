@@ -36,7 +36,7 @@ class RecapWorkerFacadeTest : DescribeSpec({
     val mapper = jacksonObjectMapper()
     val sut = RecapWorkerFacade(
         recapService, menuLabelService, mockk<RecapDrawingLimit>(), orderRepository, productRepository,
-        s3Service, mockk<DiscordService>(), mapper
+        s3Service, mockk<DiscordService>(), mapper, "dev"
     )
     val date = LocalDate.of(2027, 5, 20)
     val recap = FestivalRecap(SampleEntity.newWorkspace(1), date, date.plusDays(1), true, "token")
@@ -85,7 +85,7 @@ class RecapWorkerFacadeTest : DescribeSpec({
         verify(exactly = 2) { menuLabelService.save(labels) }
     }
 
-    it("파일마다 추측할 수 없는 자리를 내준다") {
+    it("파일마다 환경별 폴더 아래에 추측할 수 없는 자리를 내준다") {
         val path = slot<String>()
         every { s3Service.createUploadUrl(capture(path), "video/mp4", any()) } returns "https://s3/upload"
         every { s3Service.getPublicUrl(any()) } answers { "https://s3/${firstArg<String>()}" }
@@ -95,6 +95,6 @@ class RecapWorkerFacadeTest : DescribeSpec({
             url shouldBe "https://s3/${path.captured}"
             contentType shouldBe "video/mp4"
         }
-        path.captured shouldMatch Regex("recap/[0-9a-f-]{36}\\.mp4")
+        path.captured shouldMatch Regex("dev/recap/[0-9a-f-]{36}\\.mp4")
     }
 })
