@@ -29,7 +29,9 @@ class OrderProductComponent(
     val quantityPerSet: Int,
     val displayOrder: Int,
     // 주문 전체 기준으로 지금까지 내준 개수. 0 이상 totalQuantity() 이하
-    var servedCount: Int = 0
+    var servedCount: Int = 0,
+    // 세트 구성품에 연결된 상품. 상품을 지워도 기록이 남도록 id만 둔다
+    val productId: Long? = null
 ) : BaseEntity() {
     fun totalQuantity(): Int = quantityPerSet * orderProduct.quantity
 }
