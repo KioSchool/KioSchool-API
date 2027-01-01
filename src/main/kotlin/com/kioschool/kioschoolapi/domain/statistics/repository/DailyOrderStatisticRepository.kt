@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.Optional
 
 @Repository
@@ -16,6 +17,8 @@ interface DailyOrderStatisticRepository : JpaRepository<DailyOrderStatistic, Lon
     fun findAllByReferenceDate(referenceDate: LocalDate): List<DailyOrderStatistic>
 
     fun findAllByTotalOrders(totalOrders: Int): List<DailyOrderStatistic>
+
+    fun findAllByWorkspaceIdAndTotalOrdersGreaterThan(workspaceId: Long, totalOrders: Int): List<DailyOrderStatistic>
 
     fun deleteByWorkspaceId(workspaceId: Long)
 
@@ -79,4 +82,25 @@ interface DailyOrderStatisticRepository : JpaRepository<DailyOrderStatistic, Lon
         @Param("workspaceId") workspaceId: Long,
         @Param("since") since: LocalDate
     ): List<LocalDate>
+
+    @Query(
+        """
+        SELECT d.referenceDate FROM DailyOrderStatistic d
+        WHERE d.workspace.id = :workspaceId
+          AND d.excludedFromCalendar = true
+          AND d.totalOrders >= :minOrders
+    """
+    )
+    fun findManuallyExcludedDates(
+        @Param("workspaceId") workspaceId: Long,
+        @Param("minOrders") minOrders: Int
+    ): List<LocalDate>
+
+    @Query("SELECT d.id FROM DailyOrderStatistic d WHERE d.totalOrders > 0 AND d.firstOrderAt IS NULL ORDER BY d.id")
+    fun findIdsWithoutActivity(): List<Long>
+
+    // 엔티티를 고치면 감사(@LastModifiedDate)가 또 바꾸므로 JPQL로 직접 되돌린다
+    @Modifying
+    @Query("UPDATE DailyOrderStatistic d SET d.updatedAt = :updatedAt WHERE d.id = :id")
+    fun restoreUpdatedAt(@Param("id") id: Long, @Param("updatedAt") updatedAt: LocalDateTime): Int
 }

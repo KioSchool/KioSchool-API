@@ -4,6 +4,7 @@ import com.kioschool.kioschoolapi.domain.insight.service.DailyInsightCardGenerat
 import com.kioschool.kioschoolapi.domain.order.entity.GhostType
 import com.kioschool.kioschoolapi.domain.order.repository.OrderSessionRepository
 import com.kioschool.kioschoolapi.domain.order.service.OrderService
+import com.kioschool.kioschoolapi.domain.statistics.entity.DailyOrderStatistic
 import com.kioschool.kioschoolapi.domain.statistics.repository.DailyOrderStatisticRepository
 import com.kioschool.kioschoolapi.domain.statistics.service.StatisticsCalculator
 import com.kioschool.kioschoolapi.domain.workspace.repository.WorkspaceRepository
@@ -134,14 +135,10 @@ class Scheduler(
 
         val statistic = statisticsCalculator.calculate(workspaceId, referenceDate)
         if (statistic.isIdleDay()) return
-        if (statistic.totalOrders < FESTIVAL_CALENDAR_MIN_ORDERS) {
+        if (statistic.totalOrders < DailyOrderStatistic.MIN_ORDERS_FOR_CALENDAR) {
             statistic.excludedFromCalendar = true
         }
         dailyOrderStatisticRepository.save(statistic)
-    }
-
-    companion object {
-        private const val FESTIVAL_CALENDAR_MIN_ORDERS = 15
     }
 }
 

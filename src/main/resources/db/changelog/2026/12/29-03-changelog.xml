@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS"
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+  <!-- 운영자가 미리 적은 축제 날짜. 주점 강제 삭제를 막지 않게 함께 지운다. -->
+  <changeSet author="ji-inpark" id="workspace-operating-day-1">
+    <createTable tableName="workspace_operating_day">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="workspace_id" type="BIGINT">
+        <constraints nullable="false"
+          foreignKeyName="fk_workspace_operating_day_workspace"
+          references="workspace(id)"
+          deleteCascade="true"/>
+      </column>
+      <column name="operating_date" type="DATE">
+        <constraints nullable="false"/>
+      </column>
+      <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+    </createTable>
+    <addUniqueConstraint tableName="workspace_operating_day"
+      columnNames="workspace_id, operating_date"
+      constraintName="uk_workspace_operating_day"/>
+  </changeSet>
+
+</databaseChangeLog>

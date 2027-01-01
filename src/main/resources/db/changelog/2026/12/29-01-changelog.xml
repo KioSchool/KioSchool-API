@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS"
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+  <!-- 일별 통계에 영업 기록을 남긴다. 채우기 전의 행은 비어 있어 모두 NULL 허용이다. -->
+  <changeSet author="ji-inpark" id="daily-activity-1">
+    <addColumn tableName="daily_order_statistic">
+      <column name="first_order_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="last_order_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="used_table_count" type="INTEGER"/>
+      <column name="sold_menu_count" type="INTEGER"/>
+      <column name="stay_minutes_median" type="INTEGER"/>
+      <column name="serving_minutes_median" type="INTEGER"/>
+      <column name="orders_by_half_hour" type="TEXT"/>
+    </addColumn>
+  </changeSet>
+
+</databaseChangeLog>
